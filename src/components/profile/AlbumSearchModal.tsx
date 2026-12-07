@@ -227,9 +227,9 @@ export function AlbumSearchModal({
   return (
     <div
       data-lenis-prevent
-      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-6 pt-[5vh] sm:pt-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200 overflow-y-auto"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-6 pt-[5vh] sm:pt-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-2xl bg-primary text-secondary border border-secondary/15 rounded-[1.5vw] sm:rounded-[0.6vw] drop-shadow-soft overflow-hidden flex flex-col max-h-[85dvh] sm:max-h-[85vh] my-auto">
+      <div className="relative w-full max-w-2xl bg-primary text-secondary border border-secondary/15 rounded-[1.5vw] sm:rounded-[0.6vw] drop-shadow-soft overflow-clip flex flex-col max-h-[85dvh] sm:max-h-[85vh] my-auto">
         {/* Modal Top Bar */}
         <div className="px-[4vw] py-[3vw] sm:px-[1.8vw] sm:py-[1.3vw] border-b border-secondary/15 flex items-center justify-between bg-primary shrink-0">
           <div className="flex items-center gap-[2vw] sm:gap-[0.8vw]">
