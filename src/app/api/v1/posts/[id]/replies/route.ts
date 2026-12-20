@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { db } from "@/db";
 import { blocks, notifications, postReplies, posts } from "@/db/schema";
 import { getCurrentUser } from "@/lib/auth/session";
+import { getVisibleBadgesForUsers } from "@/lib/games/daily-service";
 import { and, eq, isNull, or, sql } from "drizzle-orm";
 
 async function canAccessPost(postId: string, viewerUserId: string | null) {
@@ -94,6 +95,10 @@ export async function GET(
       ORDER BY pr.created_at ASC;
     `);
 
+    const badgesByUserId = await getVisibleBadgesForUsers(
+      rows.map((r) => r.author_id)
+    );
+
     const replies = rows.map((r) => ({
       id: r.id,
       postId: r.post_id,
@@ -105,6 +110,7 @@ export async function GET(
         displayName: r.author_display_name,
         avatarUrl: r.author_avatar_url,
         themeKey: r.author_theme_key,
+        badges: badgesByUserId[r.author_id] ?? { needleTier: 0, sleeveTier: 0 },
       },
     }));
 
@@ -167,6 +173,8 @@ export async function POST(
       });
     }
 
+    const badgesByUserId = await getVisibleBadgesForUsers([user.id]);
+
     return NextResponse.json(
       {
         reply: {
@@ -180,6 +188,7 @@ export async function POST(
             displayName: user.displayName,
             avatarUrl: user.avatarUrl,
             themeKey: user.themeKey,
+            badges: badgesByUserId[user.id] ?? { needleTier: 0, sleeveTier: 0 },
           },
         },
       },

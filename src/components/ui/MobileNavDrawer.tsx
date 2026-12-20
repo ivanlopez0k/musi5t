@@ -60,6 +60,7 @@ const NAV_ITEMS = [
   { href: "/lists", label: "Lists" },
   { href: "/rankings", label: "Rankings" },
   { href: "/releases", label: "Releases" },
+  { href: "/games", label: "Games" },
 ];
 
 export function MobileNavDrawer({

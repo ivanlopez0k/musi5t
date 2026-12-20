@@ -19,6 +19,8 @@ import { ListCard } from "@/components/lists/ListCard";
 import { CreateListModal } from "@/components/lists/CreateListModal";
 import type { ListSummary } from "@/lib/lists/service";
 import { useAudioPlayer } from "@/lib/audio/AudioPlayerContext";
+import { StreakBadges } from "@/components/games/StreakBadges";
+import type { UserVisibleBadges } from "@/lib/games/types";
 
 const PALETTE_NAMES: Record<string, string> = {
   lima: "Lima",
@@ -65,6 +67,7 @@ interface ApiUserPost extends Omit<FeedPost, "createdAt"> {
 
 interface ProfileViewProps {
   user: ProfileUser;
+  userBadges?: UserVisibleBadges;
   isOwner: boolean;
   isFollowing?: boolean;
   isMuted?: boolean;
@@ -80,6 +83,7 @@ interface ProfileViewProps {
 
 export function ProfileView({
   user,
+  userBadges,
   isOwner,
   isFollowing = false,
   isMuted: initialMuted = false,
@@ -891,10 +895,15 @@ export function ProfileView({
 
                     {/* Left 8 Columns: Giant Editorial Name (+ member since), Bio & Visitor Actions */}
                     <div className="col-span-full sm:col-span-8 flex flex-col justify-between profile-hero-reveal">
-                      <div className="flex flex-wrap items-baseline gap-x-[2vw] sm:gap-x-[1vw] gap-y-[1vw]">
+                      <div className="flex flex-wrap items-center gap-x-[2vw] sm:gap-x-[1vw] gap-y-[1vw]">
                         <h1 className="largeText font-medium text-secondary tracking-[-0.05em] break-words">
                           {displayName}
                         </h1>
+                        <StreakBadges
+                          needleTier={userBadges?.needleTier ?? 0}
+                          sleeveTier={userBadges?.sleeveTier ?? 0}
+                          size="md"
+                        />
                         <span className="extraSmallText text-secondary/45 whitespace-nowrap">
                           member since {joinedLabel.toLowerCase()}
                         </span>
@@ -1776,6 +1785,12 @@ export function ProfileView({
                       >
                         community feed
                       </Link>
+                      <Link
+                        href="/games"
+                        className="footer-link-clip w-fit mediumText hover:opacity-75 transition-opacity duration-300"
+                      >
+                        daily games
+                      </Link>
                     </div>
                   </div>
 
@@ -1815,6 +1830,10 @@ export function ProfileView({
                       <span>,</span>
                       <Link href="/lists" className="hover:text-primary transition-colors">
                         lists
+                      </Link>
+                      <span>,</span>
+                      <Link href="/games" className="hover:text-primary transition-colors">
+                        games
                       </Link>
                       <span>,</span>
                       <span className="opacity-40">@{user.username}</span>
@@ -1958,6 +1977,16 @@ export function ProfileView({
                   <polyline points="9 22 9 12 15 12 15 22" />
                 </svg>
                 <span>{isLoggedIn ? "Feed" : "Home"}</span>
+              </Link>
+
+              {/* Daily Games Link */}
+              <Link
+                href="/games"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-secondary/15 bg-secondary/[0.03] hover:bg-secondary/[0.07] text-secondary text-sm font-medium transition-colors"
+              >
+                <span>Daily Games</span>
+                <span className="text-xs text-secondary/50">needle · sleeve →</span>
               </Link>
 
               {/* Anchor Shortcuts for Profile Sections */}

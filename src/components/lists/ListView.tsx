@@ -10,6 +10,7 @@ import { setupNavColorTriggers } from "@/lib/nav-theme";
 import { getProfilePalette } from "@/lib/profile/palettes";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { LogoutButton } from "@/components/ui/LogoutButton";
+import { StreakBadges } from "@/components/games/StreakBadges";
 import { CreateListModal } from "./CreateListModal";
 import type { DetailedList } from "@/lib/lists/service";
 
@@ -160,6 +161,10 @@ export function ListView({ initialList, currentUser }: ListViewProps) {
                     <Link href="/releases" className="nav-btn cursor-pointer">
                       Releases
                     </Link>
+                    <span className="opacity-35">•</span>
+                    <Link href="/games" className="nav-btn cursor-pointer">
+                      Games
+                    </Link>
                   </span>
                 </div>
 
@@ -241,9 +246,16 @@ export function ListView({ initialList, currentUser }: ListViewProps) {
                               />
                             </div>
                             <div className="flex flex-col">
-                              <span className="smallText font-medium text-secondary group-hover:underline">
-                                {list.author.displayName}
-                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="smallText font-medium text-secondary group-hover:underline">
+                                  {list.author.displayName}
+                                </span>
+                                <StreakBadges
+                                  needleTier={list.author.badges?.needleTier}
+                                  sleeveTier={list.author.badges?.sleeveTier}
+                                  size="sm"
+                                />
+                              </div>
                               <span className="extraSmallText text-secondary/50">
                                 @{list.author.username}
                               </span>

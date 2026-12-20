@@ -1,6 +1,8 @@
 import { db } from "@/db";
 import { userLists, userListItems, users, albums } from "@/db/schema";
 import { eq, inArray, sql, desc, and } from "drizzle-orm";
+import { getVisibleBadgesForUsers } from "@/lib/games/daily-service";
+import type { UserVisibleBadges } from "@/lib/games/types";
 
 export interface ListAuthor {
   id: string;
@@ -8,6 +10,7 @@ export interface ListAuthor {
   displayName: string;
   avatarUrl: string | null;
   themeKey: string;
+  badges?: UserVisibleBadges;
 }
 
 export interface ListPreviewItem {
@@ -172,6 +175,10 @@ export async function getListsFeed({
     }
   }
 
+  const badgesByUserId = await getVisibleBadgesForUsers(
+    rawLists.map((l) => l.authorId)
+  );
+
   return rawLists.map((l) => {
     const previews = previewsMap.get(l.id) || [];
     return {
@@ -187,6 +194,7 @@ export async function getListsFeed({
         displayName: l.authorDisplayName,
         avatarUrl: l.authorAvatarUrl,
         themeKey: l.authorThemeKey,
+        badges: badgesByUserId[l.authorId] ?? { needleTier: 0, sleeveTier: 0 },
       },
       itemCount: countMap.get(l.id) || 0,
       previewCovers: previews.map((p) => p.coverUrl),
@@ -264,6 +272,8 @@ export async function getDetailedListById(
     },
   }));
 
+  const badgesByUserId = await getVisibleBadgesForUsers([row.authorId]);
+
   return {
     list: {
       id: row.id,
@@ -278,6 +288,7 @@ export async function getDetailedListById(
         displayName: row.authorDisplayName,
         avatarUrl: row.authorAvatarUrl,
         themeKey: row.authorThemeKey,
+        badges: badgesByUserId[row.authorId] ?? { needleTier: 0, sleeveTier: 0 },
       },
       items,
     },

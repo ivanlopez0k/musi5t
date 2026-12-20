@@ -3,6 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { UserAvatar } from "@/components/ui/UserAvatar";
+import { StreakBadges } from "@/components/games/StreakBadges";
 import type { ListSummary } from "@/lib/lists/service";
 
 interface ListCardProps {
@@ -97,9 +98,16 @@ export function ListCard({ list, accentColor }: ListCardProps) {
             />
           </div>
           <div className="flex flex-col min-w-0">
-            <span className="extraSmallText text-secondary/80 font-medium truncate">
-              {list.author.displayName}
-            </span>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <span className="extraSmallText text-secondary/80 font-medium truncate">
+                {list.author.displayName}
+              </span>
+              <StreakBadges
+                needleTier={list.author.badges?.needleTier}
+                sleeveTier={list.author.badges?.sleeveTier}
+                size="sm"
+              />
+            </div>
             <span className="extraSmallText text-secondary/40 truncate">
               @{list.author.username}
             </span>
