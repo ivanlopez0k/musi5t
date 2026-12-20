@@ -149,6 +149,10 @@ export function ListsFeedView({ initialLists, currentUser }: ListsFeedViewProps)
                     <Link href="/releases" className="nav-btn cursor-pointer">
                       Releases
                     </Link>
+                    <span className="opacity-35">•</span>
+                    <Link href="/games" className="nav-btn cursor-pointer">
+                      Games
+                    </Link>
                   </span>
                 </div>
 

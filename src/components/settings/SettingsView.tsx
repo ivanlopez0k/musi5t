@@ -10,6 +10,8 @@ import { setupNavColorTriggers } from "@/lib/nav-theme";
 import { PaletteSelector, PROFILE_PALETTES } from "@/components/profile/PaletteSelector";
 import { UserAvatar } from "@/components/ui/UserAvatar";
 import { LogoutButton } from "@/components/ui/LogoutButton";
+import { StreakBadges } from "@/components/games/StreakBadges";
+import type { UserGameStatSummary } from "@/lib/games/types";
 
 export interface ModeratedUserItem {
   id: string;
@@ -27,16 +29,23 @@ interface SettingsViewProps {
     bio: string | null;
     avatarUrl: string | null;
     themeKey: string;
+    showNeedleBadge: boolean;
+    showSleeveBadge: boolean;
     emailVerifiedAt?: Date | null;
   };
   initialMutedUsers: ModeratedUserItem[];
   initialBlockedUsers: ModeratedUserItem[];
+  gameStats: {
+    needle: UserGameStatSummary;
+    sleeve: UserGameStatSummary;
+  };
 }
 
 export function SettingsView({
   user,
   initialMutedUsers,
   initialBlockedUsers,
+  gameStats,
 }: SettingsViewProps) {
   const router = useRouter();
   const [displayName, setDisplayName] = useState(user.displayName);
@@ -51,6 +60,11 @@ export function SettingsView({
   const [mutedUsers, setMutedUsers] = useState<ModeratedUserItem[]>(initialMutedUsers);
   const [blockedUsers, setBlockedUsers] = useState<ModeratedUserItem[]>(initialBlockedUsers);
   const [deletingAccount, setDeletingAccount] = useState(false);
+
+  const [showNeedleBadge, setShowNeedleBadge] = useState<boolean>(user.showNeedleBadge);
+  const [showSleeveBadge, setShowSleeveBadge] = useState<boolean>(user.showSleeveBadge);
+  const [savingBadgeKey, setSavingBadgeKey] = useState<"needle" | "sleeve" | null>(null);
+  const [badgeStatusMessage, setBadgeStatusMessage] = useState<string | null>(null);
 
   const mainRef = useRef<HTMLElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -187,6 +201,51 @@ export function SettingsView({
     }
   };
 
+  const handleToggleBadgePref = async (gameType: "needle" | "sleeve") => {
+    if (savingBadgeKey) return;
+
+    const prevNeedle = showNeedleBadge;
+    const prevSleeve = showSleeveBadge;
+    const nextValue = gameType === "needle" ? !showNeedleBadge : !showSleeveBadge;
+
+    if (gameType === "needle") {
+      setShowNeedleBadge(nextValue);
+    } else {
+      setShowSleeveBadge(nextValue);
+    }
+
+    setSavingBadgeKey(gameType);
+    setBadgeStatusMessage(null);
+
+    try {
+      const payload =
+        gameType === "needle"
+          ? { showNeedleBadge: nextValue }
+          : { showSleeveBadge: nextValue };
+
+      const res = await fetch("/api/v1/users/profile", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+
+      if (res.ok) {
+        router.refresh();
+      } else {
+        setShowNeedleBadge(prevNeedle);
+        setShowSleeveBadge(prevSleeve);
+        const data = await res.json().catch(() => null);
+        setBadgeStatusMessage(data?.error || "Failed to update medal preference.");
+      }
+    } catch {
+      setShowNeedleBadge(prevNeedle);
+      setShowSleeveBadge(prevSleeve);
+      setBadgeStatusMessage("Failed to update medal preference.");
+    } finally {
+      setSavingBadgeKey(null);
+    }
+  };
+
   const handleUnmute = async (targetId: string) => {
     try {
       const res = await fetch(`/api/v1/users/${targetId}/mute`, {
@@ -261,8 +320,20 @@ export function SettingsView({
                       Feed
                     </Link>
                     <span className="opacity-35">•</span>
+                    <Link href="/lists" className="nav-btn cursor-pointer">
+                      Lists
+                    </Link>
+                    <span className="opacity-35">•</span>
                     <Link href="/rankings" className="nav-btn cursor-pointer">
                       Rankings
+                    </Link>
+                    <span className="opacity-35">•</span>
+                    <Link href="/releases" className="nav-btn cursor-pointer">
+                      Releases
+                    </Link>
+                    <span className="opacity-35">•</span>
+                    <Link href="/games" className="nav-btn cursor-pointer">
+                      Games
                     </Link>
                   </span>
                 </div>
@@ -509,7 +580,146 @@ export function SettingsView({
                         </form>
                       </section>
 
-                      {/* 2. Muted Listeners Section */}
+                      {/* 2. Daily Game Medals Section */}
+                      <section className="bg-primary border border-secondary/15 rounded-[0.5vw] drop-shadow-soft p-[3.5vw] sm:p-[2vw] mb-[3vw] sm:mb-[2vw]">
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-[1.5vw] sm:gap-[1vw] pb-[2.5vw] sm:pb-[1.2vw] mb-[3vw] sm:mb-[1.5vw] border-b border-secondary/10">
+                          <div>
+                            <h2 className="mediumText lowercase mb-[0.5vw] sm:mb-[0.25vw]">
+                              daily game medals
+                            </h2>
+                            <p className="extraSmallText text-secondary/50">
+                              choose which unlocked streak medals appear next to your name across musi5t.
+                            </p>
+                          </div>
+                          <Link
+                            href="/games"
+                            className="extraSmallText text-secondary hover:opacity-75 underline underline-offset-4 transition-opacity w-fit shrink-0"
+                          >
+                            Play daily games →
+                          </Link>
+                        </div>
+
+                        {/* Live Inline Preview */}
+                        <div className="p-[3vw] sm:p-[1.2vw] rounded-[0.4vw] border border-secondary/15 bg-secondary/[0.025] mb-[3vw] sm:mb-[1.5vw] space-y-2">
+                          <span className="block detailText text-secondary/45 uppercase tracking-wider">
+                            live name preview
+                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="smallText font-medium text-secondary">
+                              {displayName.trim() || user.displayName || user.username}
+                            </span>
+                            <StreakBadges
+                              needleTier={showNeedleBadge ? gameStats.needle.highestTier : 0}
+                              sleeveTier={showSleeveBadge ? gameStats.sleeve.highestTier : 0}
+                              size="md"
+                            />
+                            <span className="extraSmallText text-secondary/45">
+                              @{user.username}
+                            </span>
+                          </div>
+                          {gameStats.needle.highestTier < 7 && gameStats.sleeve.highestTier < 7 ? (
+                            <p className="detailText text-secondary/50 pt-0.5">
+                              Reach a 7-day streak in needle or sleeve to unlock your first medal.
+                            </p>
+                          ) : (showNeedleBadge ? gameStats.needle.highestTier : 0) < 7 &&
+                            (showSleeveBadge ? gameStats.sleeve.highestTier : 0) < 7 ? (
+                            <p className="detailText text-secondary/50 pt-0.5">
+                              Unlocked medals are currently hidden next to your name.
+                            </p>
+                          ) : null}
+                        </div>
+
+                        {/* Toggle Switches */}
+                        <div className="divide-y divide-secondary/10 border border-secondary/15 rounded-[0.4vw] bg-primary">
+                          {/* Needle Toggle */}
+                          <div className="p-[3vw] sm:p-[1.2vw] flex items-center justify-between gap-4">
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="smallText font-medium text-secondary">
+                                  Show needle medal next to name
+                                </span>
+                                {gameStats.needle.highestTier >= 7 && (
+                                  <StreakBadges
+                                    needleTier={gameStats.needle.highestTier}
+                                    size="sm"
+                                  />
+                                )}
+                              </div>
+                              <p className="detailText text-secondary/55 tracking-normal">
+                                {gameStats.needle.highestTier >= 7
+                                  ? `${gameStats.needle.highestTier}d streak unlocked · current streak: ${gameStats.needle.currentStreak}d`
+                                  : `Locked · ${gameStats.needle.currentStreak}/7 days`}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={showNeedleBadge}
+                              aria-label="Show needle medal next to name"
+                              disabled={savingBadgeKey !== null}
+                              onClick={() => void handleToggleBadgePref("needle")}
+                              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer disabled:opacity-50 ${
+                                showNeedleBadge
+                                  ? "bg-secondary border-secondary"
+                                  : "bg-secondary/15 border-secondary/20"
+                              }`}
+                            >
+                              <span
+                                className={`inline-block h-4 w-4 rounded-full bg-primary transition-transform ${
+                                  showNeedleBadge ? "translate-x-5.5" : "translate-x-1"
+                                }`}
+                              />
+                            </button>
+                          </div>
+
+                          {/* Sleeve Toggle */}
+                          <div className="p-[3vw] sm:p-[1.2vw] flex items-center justify-between gap-4">
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="smallText font-medium text-secondary">
+                                  Show sleeve medal next to name
+                                </span>
+                                {gameStats.sleeve.highestTier >= 7 && (
+                                  <StreakBadges
+                                    sleeveTier={gameStats.sleeve.highestTier}
+                                    size="sm"
+                                  />
+                                )}
+                              </div>
+                              <p className="detailText text-secondary/55 tracking-normal">
+                                {gameStats.sleeve.highestTier >= 7
+                                  ? `${gameStats.sleeve.highestTier}d streak unlocked · current streak: ${gameStats.sleeve.currentStreak}d`
+                                  : `Locked · ${gameStats.sleeve.currentStreak}/7 days`}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              role="switch"
+                              aria-checked={showSleeveBadge}
+                              aria-label="Show sleeve medal next to name"
+                              disabled={savingBadgeKey !== null}
+                              onClick={() => void handleToggleBadgePref("sleeve")}
+                              className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition-colors cursor-pointer disabled:opacity-50 ${
+                                showSleeveBadge
+                                  ? "bg-secondary border-secondary"
+                                  : "bg-secondary/15 border-secondary/20"
+                              }`}
+                            >
+                              <span
+                                className={`inline-block h-4 w-4 rounded-full bg-primary transition-transform ${
+                                  showSleeveBadge ? "translate-x-5.5" : "translate-x-1"
+                                }`}
+                              />
+                            </button>
+                          </div>
+                        </div>
+
+                        {badgeStatusMessage && (
+                          <p className="mt-3 detailText text-red-600">{badgeStatusMessage}</p>
+                        )}
+                      </section>
+
+                      {/* 3. Muted Listeners Section */}
                       <section className="bg-primary border border-secondary/15 rounded-[0.5vw] drop-shadow-soft p-[3.5vw] sm:p-[2vw] mb-[3vw] sm:mb-[2vw]">
                         <div className="mb-[2.5vw] sm:mb-[1.2vw]">
                           <h2 className="mediumText lowercase mb-[0.5vw] sm:mb-[0.25vw]">
