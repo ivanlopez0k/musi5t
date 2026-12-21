@@ -358,18 +358,20 @@ export function ReleasesView({ data, currentUser }: ReleasesViewProps) {
                                 {group.albums.map((album) => (
                                   <div
                                     key={album.id}
-                                    className="bg-primary border border-secondary/15 rounded-[0.4vw] drop-shadow-soft overflow-hidden flex flex-col group hover:border-secondary/40 transition-colors"
+                                    className="bg-primary border border-secondary/15 rounded-[0.4vw] drop-shadow-soft overflow-clip flex flex-col group hover:border-secondary/40 transition-colors"
                                   >
                                     {/* Cover Image & Hover Trigger */}
                                     <Link
                                       href={`/album/${album.id}`}
-                                      className="w-full aspect-square overflow-hidden bg-secondary relative block"
+                                      draggable={false}
+                                      className="w-full aspect-square overflow-clip bg-secondary relative block touch-pan-y"
                                     >
                                       {/* eslint-disable-next-line @next/next/no-img-element */}
                                       <img
                                         src={album.coverUrl || "/images/musi5t/vinyl_player.webp"}
                                         alt={album.title}
-                                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                                        draggable={false}
+                                        className="w-full h-full object-cover sm:group-hover:scale-105 transition-transform duration-500 pointer-events-none"
                                       />
 
                                       {/* Followed Artist Pill Badge */}

@@ -30,6 +30,10 @@ const PALETTE_NAMES: Record<string, string> = {
   bosque: "Bosque",
 };
 
+const canHover = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+
 export interface ProfileUser {
   id: string;
   username: string;
@@ -1165,16 +1169,20 @@ export function ProfileView({
                               ref={(el) => {
                                 albumCardRefs.current[i] = el;
                               }}
-                              onMouseEnter={() => setHoveredAlbumIndex(i)}
-                              onMouseLeave={() => setHoveredAlbumIndex(null)}
-                              className={`shrink-0 min-w-0 flex flex-col gap-[1.5vw] sm:gap-[0.65vw] will-change-transform group ${
+                              onMouseEnter={() => {
+                                if (canHover()) setHoveredAlbumIndex(i);
+                              }}
+                              onMouseLeave={() => {
+                                if (canHover()) setHoveredAlbumIndex(null);
+                              }}
+                              className={`shrink-0 min-w-0 flex flex-col gap-[1.5vw] sm:gap-[0.65vw] sm:will-change-transform group ${
                                 pos === 5
                                   ? "col-span-2 sm:col-span-1 max-w-[calc(50%-1.75vw)] mx-auto sm:max-w-none w-full sm:w-full"
                                   : "col-span-1 w-full"
                               }`}
                             >
                               {/* Square Record Cover */}
-                              <div className="w-full aspect-square rounded-[0.5vw] overflow-hidden drop-shadow-soft bg-secondary relative">
+                              <div className="w-full aspect-square rounded-[0.5vw] overflow-clip drop-shadow-soft bg-secondary relative">
                                 {/* Top-left rank badge */}
                                 <div
                                   className="absolute top-[2.5vw] left-[2.5vw] sm:top-[0.85vw] sm:left-[0.85vw] z-20 px-[1.8vw] py-[0.6vw] sm:px-[0.5vw] sm:py-[0.18vw] rounded-[0.2vw] detailText font-medium drop-shadow transition-colors duration-500 pointer-events-none"
@@ -1231,7 +1239,8 @@ export function ProfileView({
                                 {/* Full-bleed Album Cover */}
                                 <Link
                                   href={`/album/${album.albumId}`}
-                                  className="block w-full h-full"
+                                  draggable={false}
+                                  className="block w-full h-full touch-pan-y"
                                 >
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img
@@ -1244,7 +1253,7 @@ export function ProfileView({
                                       }
                                     }}
                                     draggable={false}
-                                    className="w-full h-full object-cover rounded-[0.5vw] transition-transform duration-700 ease-out group-hover:scale-105 pointer-events-none"
+                                    className="w-full h-full object-cover rounded-[0.5vw] transition-transform duration-700 ease-out sm:group-hover:scale-105 pointer-events-none"
                                   />
                                 </Link>
                               </div>
@@ -1279,10 +1288,14 @@ export function ProfileView({
                             ref={(el) => {
                               albumCardRefs.current[i] = el;
                             }}
-                            onMouseEnter={() => setHoveredAlbumIndex(i)}
-                            onMouseLeave={() => setHoveredAlbumIndex(null)}
+                            onMouseEnter={() => {
+                              if (canHover()) setHoveredAlbumIndex(i);
+                            }}
+                            onMouseLeave={() => {
+                              if (canHover()) setHoveredAlbumIndex(null);
+                            }}
                             onClick={() => isOwner && setAlbumModalPos(pos)}
-                            className={`shrink-0 min-w-0 flex flex-col gap-[1.5vw] sm:gap-[0.65vw] will-change-transform group ${
+                            className={`shrink-0 min-w-0 flex flex-col gap-[1.5vw] sm:gap-[0.65vw] sm:will-change-transform group ${
                               pos === 5
                                 ? "col-span-2 sm:col-span-1 max-w-[calc(50%-1.75vw)] mx-auto sm:max-w-none w-full sm:w-full"
                                 : "col-span-1 w-full"

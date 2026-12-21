@@ -311,7 +311,7 @@ export function RankingsView({
                           </div>
                         </div>
                       ) : (
-                        <div className="divide-y divide-secondary/10 border border-secondary/15 rounded-[0.5vw] overflow-hidden bg-primary drop-shadow-soft">
+                        <div className="divide-y divide-secondary/10 border border-secondary/15 rounded-[0.5vw] overflow-clip bg-primary drop-shadow-soft">
                           {rankedAlbums.map((alb, index) => {
                             const rankNumber = String(index + 1).padStart(2, "0");
                             return (
@@ -320,14 +320,14 @@ export function RankingsView({
                                 href={`/album/${alb.id}`}
                                 className="flex items-center justify-between gap-[3vw] sm:gap-[1.5vw] p-[3vw] sm:p-[1.3vw] hover:bg-secondary/[0.03] transition-colors group"
                               >
-                                <div className="flex items-center gap-[3vw] sm:gap-[1.4vw] overflow-hidden flex-1">
+                                <div className="flex items-center gap-[3vw] sm:gap-[1.4vw] overflow-clip min-w-0 flex-1">
                                   {/* Rank Badge */}
                                   <span className="mediumText font-light text-secondary/50 min-w-[7vw] sm:min-w-[3vw] select-none">
                                     {rankNumber}
                                   </span>
 
                                   {/* Album Sleeve Jacket */}
-                                  <div className="w-[14vw] sm:w-[4.2vw] aspect-square rounded-[0.3vw] overflow-hidden drop-shadow-soft bg-secondary flex-shrink-0">
+                                  <div className="w-[14vw] sm:w-[4.2vw] aspect-square rounded-[0.3vw] overflow-clip drop-shadow-soft bg-secondary flex-shrink-0">
                                     {/* eslint-disable-next-line @next/next/no-img-element */}
                                     <img
                                       src={
@@ -335,12 +335,13 @@ export function RankingsView({
                                         "/images/musi5t/vinyl_player.webp"
                                       }
                                       alt={alb.title}
-                                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                                      draggable={false}
+                                      className="w-full h-full object-cover sm:group-hover:scale-105 transition-transform duration-500 pointer-events-none"
                                     />
                                   </div>
 
                                   {/* Album Title & Artist */}
-                                  <div className="flex flex-col overflow-hidden">
+                                  <div className="flex flex-col min-w-0 overflow-clip">
                                     <span className="mediumText font-normal text-secondary truncate group-hover:underline">
                                       {alb.title}
                                     </span>
