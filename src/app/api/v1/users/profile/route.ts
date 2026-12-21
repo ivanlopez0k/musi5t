@@ -70,6 +70,26 @@ export async function PATCH(req: Request) {
       updateData.avatarUrl = typeof body.avatarUrl === "string" ? body.avatarUrl.trim() : null;
     }
 
+    if (body.showNeedleBadge !== undefined) {
+      if (typeof body.showNeedleBadge !== "boolean") {
+        return NextResponse.json(
+          { error: "showNeedleBadge must be a boolean." },
+          { status: 400 }
+        );
+      }
+      updateData.showNeedleBadge = body.showNeedleBadge;
+    }
+
+    if (body.showSleeveBadge !== undefined) {
+      if (typeof body.showSleeveBadge !== "boolean") {
+        return NextResponse.json(
+          { error: "showSleeveBadge must be a boolean." },
+          { status: 400 }
+        );
+      }
+      updateData.showSleeveBadge = body.showSleeveBadge;
+    }
+
     const [updatedUser] = await db
       .update(users)
       .set(updateData)
@@ -82,6 +102,8 @@ export async function PATCH(req: Request) {
         bio: users.bio,
         avatarUrl: users.avatarUrl,
         themeKey: users.themeKey,
+        showNeedleBadge: users.showNeedleBadge,
+        showSleeveBadge: users.showSleeveBadge,
         createdAt: users.createdAt,
       });
 

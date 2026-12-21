@@ -119,6 +119,10 @@ export function ReleasesView({ data, currentUser }: ReleasesViewProps) {
                     >
                       Releases
                     </button>
+                    <span className="opacity-35">•</span>
+                    <Link href="/games" className="nav-btn cursor-pointer">
+                      Games
+                    </Link>
                   </span>
                 </div>
 

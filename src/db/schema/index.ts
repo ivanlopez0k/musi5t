@@ -6,3 +6,4 @@ export * from "./social";
 export * from "./posts";
 export * from "./lists";
 export * from "./notifications";
+export * from "./games";

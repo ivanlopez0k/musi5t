@@ -13,6 +13,8 @@ import { UserAvatar } from "@/components/ui/UserAvatar";
 import { LogoutButton } from "@/components/ui/LogoutButton";
 import { MobileMenuButton, MobileNavDrawer } from "@/components/ui/MobileNavDrawer";
 import { NotificationsPopover } from "@/components/notifications/NotificationsPopover";
+import { StreakBadges } from "@/components/games/StreakBadges";
+import type { UserVisibleBadges } from "@/lib/games/types";
 
 export interface PostReplyItem {
   id: string;
@@ -25,6 +27,7 @@ export interface PostReplyItem {
     displayName: string;
     avatarUrl: string | null;
     themeKey: string;
+    badges?: UserVisibleBadges;
   };
 }
 
@@ -238,9 +241,16 @@ export function InteractivePostList({
                   />
                 </div>
                 <div className="flex flex-col">
-                  <span className="smallText font-medium text-secondary group-hover:underline leading-tight">
-                    {post.author.displayName}
-                  </span>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="smallText font-medium text-secondary group-hover:underline leading-tight">
+                      {post.author.displayName}
+                    </span>
+                    <StreakBadges
+                      needleTier={post.author.badges?.needleTier}
+                      sleeveTier={post.author.badges?.sleeveTier}
+                      size="sm"
+                    />
+                  </div>
                   <span className="extraSmallText text-secondary/50 leading-tight">
                     @{post.author.username}
                   </span>
@@ -417,6 +427,11 @@ export function InteractivePostList({
                             <span className="extraSmallTextBold text-secondary">
                               {reply.author.displayName}
                             </span>
+                            <StreakBadges
+                              needleTier={reply.author.badges?.needleTier}
+                              sleeveTier={reply.author.badges?.sleeveTier}
+                              size="sm"
+                            />
                             <span className="detailText text-secondary/50">
                               @{reply.author.username}
                             </span>
@@ -757,6 +772,10 @@ export function FeedView({
                     <span className="opacity-35">•</span>
                     <Link href="/releases" className="nav-btn cursor-pointer">
                       Releases
+                    </Link>
+                    <span className="opacity-35">•</span>
+                    <Link href="/games" className="nav-btn cursor-pointer">
+                      Games
                     </Link>
                   </span>
                 </div>

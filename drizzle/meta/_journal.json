@@ -29,6 +29,13 @@
       "when": 1792997136946,
       "tag": "0003_previous_stellaris",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797745073165,
+      "tag": "0004_cheerful_star_brand",
+      "breakpoints": true
     }
   ]
 }
