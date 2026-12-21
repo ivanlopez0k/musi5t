@@ -50,6 +50,28 @@ export interface DailyGameClientState {
   coverProxyUrl?: string;
   solution: DailyGameSolution | null;
   stats: UserGameStatSummary | null;
+  sharedToFeed: boolean;
+}
+
+export interface GameLeaderboardEntry {
+  rank: number;
+  userId: string;
+  username: string;
+  displayName: string;
+  avatarUrl: string | null;
+  themeKey: string;
+  currentStreak: number;
+  bestStreak: number;
+  totalWon: number;
+  winRate: number;
+  badges: UserVisibleBadges;
+  isCurrentUser: boolean;
+}
+
+export interface GameLeaderboardData {
+  gameType: GameType;
+  entries: GameLeaderboardEntry[];
+  currentUserEntry: GameLeaderboardEntry | null;
 }
 
 export const MAX_TRIES = 3;

@@ -17,6 +17,7 @@ import {
   SLEEVE_TIER_META,
   NeedleBadgeIcon,
   SleeveBadgeIcon,
+  StreakBadges,
   type UnlockedStreakTier,
 } from "@/components/games/StreakBadges";
 import {
@@ -24,6 +25,8 @@ import {
   NEEDLE_WINDOWS_SECONDS,
   STREAK_TIERS,
   type DailyGameClientState,
+  type GameLeaderboardData,
+  type GameLeaderboardEntry,
   type GameType,
 } from "@/lib/games/types";
 
@@ -46,6 +49,10 @@ interface GamesViewProps {
   currentUser: CurrentUserSummary | null;
   initialNeedle: DailyGameClientState;
   initialSleeve: DailyGameClientState;
+  initialLeaderboards: {
+    needle: GameLeaderboardData;
+    sleeve: GameLeaderboardData;
+  };
   dateKey: string;
   challengeNumber: number;
   initialSecondsUntilReset: number;
@@ -102,6 +109,7 @@ export function GamesView({
   currentUser,
   initialNeedle,
   initialSleeve,
+  initialLeaderboards,
   dateKey: initialDateKey,
   challengeNumber: initialChallengeNumber,
   initialSecondsUntilReset,
@@ -115,6 +123,10 @@ export function GamesView({
 
   const [needleState, setNeedleState] = useState<DailyGameClientState>(initialNeedle);
   const [sleeveState, setSleeveState] = useState<DailyGameClientState>(initialSleeve);
+  const [leaderboards, setLeaderboards] = useState<{
+    needle: GameLeaderboardData;
+    sleeve: GameLeaderboardData;
+  }>(initialLeaderboards);
 
   // Mobile nav drawer
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -146,8 +158,17 @@ export function GamesView({
   const [sleeveError, setSleeveError] = useState<string | null>(null);
   const [coverLoading, setCoverLoading] = useState(false);
 
-  // Share copy feedback
+  // Share copy & feed publish state
   const [copiedGame, setCopiedGame] = useState<GameType | null>(null);
+  const [shareNotes, setShareNotes] = useState<Record<GameType, string>>({
+    needle: "",
+    sleeve: "",
+  });
+  const [sharingGame, setSharingGame] = useState<GameType | null>(null);
+  const [shareErrors, setShareErrors] = useState<Record<GameType, string | null>>({
+    needle: null,
+    sleeve: null,
+  });
 
   // Lenis refs
   const mainRef = useRef<HTMLElement>(null);
@@ -228,6 +249,23 @@ export function GamesView({
     setAudioCurrentTime(0);
   }, []);
 
+  // Refresh leaderboards
+  const refreshLeaderboards = useCallback(async () => {
+    try {
+      const res = await fetch("/api/v1/games/leaderboard", { cache: "no-store" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.needle && data.sleeve) {
+        setLeaderboards({
+          needle: data.needle as GameLeaderboardData,
+          sleeve: data.sleeve as GameLeaderboardData,
+        });
+      }
+    } catch {
+      // Keep previous leaderboard snapshot on transient failure
+    }
+  }, []);
+
   // Countdown timer to next daily reset
   const refreshDailyChallenges = useCallback(async () => {
     try {
@@ -240,10 +278,11 @@ export function GamesView({
       if (data.needle) setNeedleState(data.needle);
       if (data.sleeve) setSleeveState(data.sleeve);
       stopNeedleAudio();
+      void refreshLeaderboards();
     } catch {
       // Silent retry on next user reload
     }
-  }, [stopNeedleAudio]);
+  }, [stopNeedleAudio, refreshLeaderboards]);
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -488,11 +527,15 @@ export function GamesView({
           setNeedleError(data.error || "Could not submit your guess.");
           return;
         }
-        setNeedleState(data as DailyGameClientState);
+        const updated = data as DailyGameClientState;
+        setNeedleState(updated);
         setNeedleInput("");
         setSelectedSong(null);
         setSongSuggestions([]);
         stopNeedleAudio();
+        if (updated.status === "won" || updated.status === "lost") {
+          void refreshLeaderboards();
+        }
       } catch {
         setNeedleError("Network error while submitting your guess.");
       } finally {
@@ -524,11 +567,15 @@ export function GamesView({
         setSleeveError(data.error || "Could not submit your guess.");
         return;
       }
+      const updated = data as DailyGameClientState;
       setCoverLoading(true);
-      setSleeveState(data as DailyGameClientState);
+      setSleeveState(updated);
       setSleeveInput("");
       setSelectedAlbum(null);
       setAlbumSuggestions([]);
+      if (updated.status === "won" || updated.status === "lost") {
+        void refreshLeaderboards();
+      }
     } catch {
       setSleeveError("Network error while submitting your guess.");
     } finally {
@@ -544,6 +591,51 @@ export function GamesView({
       setTimeout(() => setCopiedGame(null), 2200);
     } catch {
       // Clipboard blocked in unsupported context
+    }
+  };
+
+  const handleShareToFeed = async (gameType: GameType) => {
+    if (!currentUser || sharingGame) return;
+
+    setSharingGame(gameType);
+    setShareErrors((prev) => ({ ...prev, [gameType]: null }));
+
+    try {
+      const note = shareNotes[gameType].trim();
+      const res = await fetch("/api/v1/games/daily/share", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          gameType,
+          ...(note ? { note } : {}),
+        }),
+      });
+      const data = await res.json().catch(() => ({}));
+
+      if (res.ok || (res.status === 409 && data.alreadyShared)) {
+        if (gameType === "needle") {
+          setNeedleState((prev) => ({ ...prev, sharedToFeed: true }));
+        } else {
+          setSleeveState((prev) => ({ ...prev, sharedToFeed: true }));
+        }
+        setShareNotes((prev) => ({ ...prev, [gameType]: "" }));
+        return;
+      }
+
+      setShareErrors((prev) => ({
+        ...prev,
+        [gameType]:
+          typeof data.error === "string"
+            ? data.error
+            : "Could not post your result to the feed.",
+      }));
+    } catch {
+      setShareErrors((prev) => ({
+        ...prev,
+        [gameType]: "Network error while posting your result.",
+      }));
+    } finally {
+      setSharingGame(null);
     }
   };
 
@@ -678,7 +770,7 @@ export function GamesView({
 
     return (
       <div className="mt-6 pt-6 border-t border-secondary/15 space-y-5">
-        {/* Outcome Banner + Copy Result */}
+        {/* Outcome Banner + Copy / Feed Share Status */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <span
@@ -697,14 +789,79 @@ export function GamesView({
             </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => handleCopyResult(state)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[0.3vw] border border-secondary/20 hover:border-secondary bg-primary hover:bg-secondary/[0.04] extraSmallText text-secondary transition-colors cursor-pointer"
-          >
-            <span>{copiedGame === state.gameType ? "Copied!" : "Copy result"}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {currentUser && state.sharedToFeed && (
+              <>
+                <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-[0.3vw] bg-[#10B981]/15 border border-[#10B981]/35 text-[#059669] extraSmallText font-medium tracking-normal">
+                  Posted to feed ✓
+                </span>
+                <Link
+                  href="/feed"
+                  className="inline-flex items-center px-2.5 py-1.5 rounded-[0.3vw] border border-secondary/20 hover:border-secondary bg-primary hover:bg-secondary/[0.04] extraSmallText text-secondary transition-colors"
+                >
+                  View feed →
+                </Link>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={() => handleCopyResult(state)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[0.3vw] border border-secondary/20 hover:border-secondary bg-primary hover:bg-secondary/[0.04] extraSmallText text-secondary transition-colors cursor-pointer"
+            >
+              <span>{copiedGame === state.gameType ? "Copied!" : "Copy result"}</span>
+            </button>
+          </div>
         </div>
+
+        {/* 1-Click Spoiler-Free Share to Feed (authenticated, not yet shared) */}
+        {currentUser && !state.sharedToFeed && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void handleShareToFeed(state.gameType);
+            }}
+            className="p-3.5 rounded-[0.4vw] border border-secondary/15 bg-secondary/[0.025] space-y-2"
+          >
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <input
+                type="text"
+                value={shareNotes[state.gameType]}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setShareNotes((prev) => ({ ...prev, [state.gameType]: val }));
+                  if (shareErrors[state.gameType]) {
+                    setShareErrors((prev) => ({ ...prev, [state.gameType]: null }));
+                  }
+                }}
+                maxLength={140}
+                placeholder="Add a spoiler-free note (optional)"
+                aria-label="Optional spoiler-free note for your feed post"
+                className="min-w-0 flex-1 bg-primary border border-secondary/20 rounded-[0.3vw] px-3 py-2 extraSmallText text-secondary placeholder:text-secondary/40 focus:outline-none focus:border-secondary transition-colors"
+              />
+              <button
+                type="submit"
+                disabled={sharingGame !== null}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-[0.3vw] bg-secondary text-primary hover:bg-secondary/85 disabled:opacity-50 extraSmallText font-medium tracking-normal transition-colors cursor-pointer shrink-0 drop-shadow"
+              >
+                {sharingGame === state.gameType ? "Posting..." : "Post to feed"}
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="detailText text-secondary/50">
+                Posts your emoji grid &amp; streak to the community feed with zero spoilers.
+              </span>
+              {shareNotes[state.gameType].length > 0 && (
+                <span className="detailText font-mono text-secondary/45 tracking-normal">
+                  {shareNotes[state.gameType].length}/140
+                </span>
+              )}
+            </div>
+            {shareErrors[state.gameType] && (
+              <p className="detailText text-[#E11D48]">{shareErrors[state.gameType]}</p>
+            )}
+          </form>
+        )}
 
         {/* Solution Reveal Card */}
         <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 p-4 rounded-[0.45vw] border border-secondary/15 bg-secondary/[0.025]">
@@ -850,6 +1007,99 @@ export function GamesView({
       </div>
     );
   };
+
+  const renderLeaderboardRow = (entry: GameLeaderboardEntry) => {
+    const rankLabel = String(entry.rank).padStart(2, "0");
+    const rankAccentClass =
+      entry.rank === 1
+        ? "bg-yellow text-secondary border border-secondary/20 font-semibold"
+        : entry.rank === 2
+          ? "bg-secondary/15 text-secondary font-semibold"
+          : entry.rank === 3
+            ? "bg-[#F97316]/20 text-secondary font-semibold"
+            : "text-secondary/50";
+
+    return (
+      <div
+        key={entry.userId}
+        className={`flex items-center justify-between gap-3 px-4 py-3 transition-colors ${
+          entry.isCurrentUser ? "bg-secondary/[0.04]" : "hover:bg-secondary/[0.02]"
+        }`}
+      >
+        <div className="flex items-center gap-3 min-w-0 flex-1">
+          <span
+            className={`w-7 h-7 rounded-[0.25vw] inline-flex items-center justify-center text-xs font-mono tracking-normal shrink-0 ${rankAccentClass}`}
+          >
+            {rankLabel}
+          </span>
+
+          <Link
+            href={`/@${entry.username}`}
+            className="w-9 h-9 rounded-full overflow-clip border border-secondary/15 hover:border-secondary/45 transition-colors shrink-0 block"
+            title={`@${entry.username}`}
+          >
+            <UserAvatar
+              avatarUrl={entry.avatarUrl}
+              displayName={entry.displayName || entry.username}
+              themeKey={entry.themeKey}
+              textClassName="text-xs font-bold leading-none"
+            />
+          </Link>
+
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
+              <Link
+                href={`/@${entry.username}`}
+                className="extraSmallText font-medium text-secondary hover:underline truncate max-w-full"
+              >
+                {entry.displayName}
+              </Link>
+              <StreakBadges
+                needleTier={entry.badges.needleTier}
+                sleeveTier={entry.badges.sleeveTier}
+                size="sm"
+              />
+              {entry.isCurrentUser && (
+                <span className="px-1.5 py-[1px] rounded-[3px] bg-secondary/10 text-secondary/70 text-[10px] font-medium tracking-normal shrink-0">
+                  you
+                </span>
+              )}
+            </div>
+            <Link
+              href={`/@${entry.username}`}
+              className="detailText text-secondary/50 hover:text-secondary/80 transition-colors block truncate"
+            >
+              @{entry.username}
+            </Link>
+          </div>
+        </div>
+
+        <div className="flex flex-col items-end gap-1 shrink-0 text-right">
+          <span
+            className={`px-2 py-0.5 rounded-[0.25vw] text-[11px] font-mono tracking-normal leading-tight ${
+              entry.currentStreak > 0
+                ? "bg-[#10B981]/15 border border-[#10B981]/35 text-[#059669] font-semibold"
+                : "bg-secondary/[0.05] border border-secondary/10 text-secondary/55"
+            }`}
+          >
+            {entry.currentStreak > 0 ? `${entry.currentStreak}d active` : "0d"}
+          </span>
+          <span className="detailText text-secondary/55 font-mono tracking-normal whitespace-nowrap">
+            best {entry.bestStreak}d · {entry.totalWon} wins
+          </span>
+        </div>
+      </div>
+    );
+  };
+
+  const activeLeaderboard =
+    activeTab === "needle" ? leaderboards.needle : leaderboards.sleeve;
+  const showDetachedCurrentUser = Boolean(
+    activeLeaderboard.currentUserEntry &&
+      !activeLeaderboard.entries.some(
+        (entry) => entry.userId === activeLeaderboard.currentUserEntry?.userId
+      )
+  );
 
   const unlockedPercent = Math.min(100, (unlockedSeconds / TOTAL_CLIP_SECONDS) * 100);
   const playheadPercent = Math.min(
@@ -1657,6 +1907,48 @@ export function GamesView({
                           {renderCompletionCard(sleeveState)}
                         </div>
                       )}
+
+                      {/* Community Streak Leaderboard */}
+                      <section
+                        aria-label={`streak leaderboard for ${activeTab}`}
+                        className="mt-8 border border-secondary/15 rounded-[0.4vw] bg-primary drop-shadow-soft"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-5 py-4 border-b border-secondary/15">
+                          <div className="flex items-center gap-2 min-w-0">
+                            {activeTab === "needle" ? (
+                              <NeedleBadgeIcon className="w-4 h-4 text-secondary shrink-0" />
+                            ) : (
+                              <SleeveBadgeIcon className="w-4 h-4 text-secondary shrink-0" />
+                            )}
+                            <h2 className="smallText font-medium text-secondary lowercase truncate">
+                              streak leaderboard — {activeTab}
+                            </h2>
+                          </div>
+                          <span className="detailText text-secondary/50 tracking-normal">
+                            top streaks · community
+                          </span>
+                        </div>
+
+                        {activeLeaderboard.entries.length === 0 ? (
+                          <div className="px-5 py-8 text-center">
+                            <p className="extraSmallText text-secondary/55">
+                              No streaks recorded yet. Win today&apos;s {activeTab} to claim #01.
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="divide-y divide-secondary/10">
+                            {activeLeaderboard.entries.map((entry) =>
+                              renderLeaderboardRow(entry)
+                            )}
+
+                            {showDetachedCurrentUser && activeLeaderboard.currentUserEntry && (
+                              <div className="border-t border-dashed border-secondary/25">
+                                {renderLeaderboardRow(activeLeaderboard.currentUserEntry)}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                      </section>
                     </div>
                   </div>
                 </section>

@@ -1,7 +1,7 @@
 import { createHash } from "crypto";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNull, like, sql } from "drizzle-orm";
 import { db } from "@/db";
-import { dailyChallenges, gameAttempts, userGameStats, users } from "@/db/schema";
+import { dailyChallenges, gameAttempts, posts, userGameStats, users } from "@/db/schema";
 import { searchAlbums, searchSongs } from "@/lib/catalog/musicbrainz";
 import {
   CURATED_NEEDLE_POOL,
@@ -20,6 +20,8 @@ import {
   type DailyGameClientState,
   type DailyGameSolution,
   type GameGuess,
+  type GameLeaderboardData,
+  type GameLeaderboardEntry,
   type GameStatus,
   type GameType,
   type UserGameStatSummary,
@@ -97,6 +99,13 @@ export class GameAlreadyCompletedError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "GameAlreadyCompletedError";
+  }
+}
+
+export class GameAlreadySharedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "GameAlreadySharedError";
   }
 }
 
@@ -668,6 +677,11 @@ export async function getDailyGameStateForUser(
       }
     : null;
 
+  const sharedToFeed =
+    userId && isFinished
+      ? await hasUserSharedDailyResult(userId, gameType, challenge.challengeNumber)
+      : false;
+
   const baseState: DailyGameClientState = {
     gameType,
     challengeDate: challenge.challengeDate,
@@ -678,6 +692,7 @@ export async function getDailyGameStateForUser(
     guesses,
     solution,
     stats: userId ? formatStatSummary(gameType, statRow) : null,
+    sharedToFeed,
   };
 
   if (gameType === "needle") {
@@ -974,5 +989,281 @@ export async function getAllGameStatsForUser(userId: string): Promise<{
   return {
     needle: formatStatSummary("needle", needleRow),
     sleeve: formatStatSummary("sleeve", sleeveRow),
+  };
+}
+
+function sanitizeShareNote(rawNote?: string): string {
+  if (typeof rawNote !== "string") return "";
+  return rawNote
+    .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, "")
+    .replace(/\r\n?/g, "\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim()
+    .slice(0, 140);
+}
+
+/**
+ * Builds a spoiler-free share text for a completed daily challenge.
+ * Never includes target title, target artist, or album links.
+ */
+export function buildShareResultText(
+  gameType: GameType,
+  challengeNumber: number,
+  status: "won" | "lost",
+  guesses: GameGuess[],
+  currentStreak: number,
+  note?: string
+): string {
+  const slots: string[] = [];
+  for (let i = 0; i < MAX_TRIES; i++) {
+    const guess = guesses[i];
+    if (!guess) {
+      slots.push("⬜");
+    } else if (guess.correct) {
+      slots.push("🟩");
+    } else if (guess.skipped) {
+      slots.push("⬛");
+    } else {
+      slots.push("🟥");
+    }
+  }
+
+  const grid = slots.join("");
+  const outcome =
+    status === "won"
+      ? `solved in ${guesses.length}/${MAX_TRIES}`
+      : `missed (X/${MAX_TRIES})`;
+  const headerLine = `musi5t · ${gameType} #${challengeNumber} — ${outcome}`;
+  const gridLine = `${grid}${currentStreak > 0 ? ` · streak: ${currentStreak}d` : ""}`;
+  const cleanNote = sanitizeShareNote(note);
+
+  const fullText = cleanNote
+    ? `${headerLine}\n${gridLine}\n\n${cleanNote}`
+    : `${headerLine}\n${gridLine}`;
+
+  return fullText.slice(0, 500);
+}
+
+/**
+ * Checks whether the user has already published a public feed post for
+ * the specified daily game challenge number.
+ */
+export async function hasUserSharedDailyResult(
+  userId: string,
+  gameType: GameType,
+  challengeNumber: number
+): Promise<boolean> {
+  const prefix = `musi5t · ${gameType} #${challengeNumber} %`;
+  const [existing] = await db
+    .select({ id: posts.id })
+    .from(posts)
+    .where(
+      and(
+        eq(posts.authorId, userId),
+        isNull(posts.deletedAt),
+        eq(posts.isPublic, true),
+        like(posts.body, prefix)
+      )
+    )
+    .limit(1);
+
+  return Boolean(existing);
+}
+
+/**
+ * Publishes a spoiler-free daily game result to the public community feed
+ * without tagging any album.
+ */
+export async function shareDailyGameResultToFeed(
+  userId: string,
+  gameType: GameType,
+  note?: string,
+  dateKey: string = getTodayDateKey()
+): Promise<{ postId: string; body: string }> {
+  const challenge = await getOrCreateDailyChallenge(gameType, dateKey);
+
+  const [attemptRows, statRows] = await Promise.all([
+    db
+      .select()
+      .from(gameAttempts)
+      .where(
+        and(
+          eq(gameAttempts.userId, userId),
+          eq(gameAttempts.challengeId, challenge.id)
+        )
+      )
+      .limit(1),
+    db
+      .select()
+      .from(userGameStats)
+      .where(
+        and(
+          eq(userGameStats.userId, userId),
+          eq(userGameStats.gameType, gameType)
+        )
+      )
+      .limit(1),
+  ]);
+
+  const attempt = attemptRows[0];
+  const statRow = statRows[0];
+
+  if (!attempt || (attempt.status !== "won" && attempt.status !== "lost")) {
+    throw new GameValidationError(
+      "Finish today's challenge before sharing your result to the feed."
+    );
+  }
+
+  const alreadyShared = await hasUserSharedDailyResult(
+    userId,
+    gameType,
+    challenge.challengeNumber
+  );
+  if (alreadyShared) {
+    throw new GameAlreadySharedError(
+      "You have already shared today's result to the feed."
+    );
+  }
+
+  const guesses: GameGuess[] = Array.isArray(attempt.guesses) ? attempt.guesses : [];
+  const statSummary = formatStatSummary(gameType, statRow);
+  const cleanNote = sanitizeShareNote(note);
+
+  const body = buildShareResultText(
+    gameType,
+    challenge.challengeNumber,
+    attempt.status,
+    guesses,
+    statSummary.currentStreak,
+    cleanNote
+  );
+
+  const [inserted] = await db
+    .insert(posts)
+    .values({
+      authorId: userId,
+      body,
+      isPublic: true,
+    })
+    .returning({
+      id: posts.id,
+      body: posts.body,
+    });
+
+  if (!inserted) {
+    throw new Error("Failed to publish daily game result to the feed.");
+  }
+
+  return {
+    postId: inserted.id,
+    body: inserted.body,
+  };
+}
+
+/**
+ * Computes the deterministic community streak leaderboard for a game type,
+ * including the top N players and the current user's ranked row if applicable.
+ */
+export async function getGameLeaderboard(
+  gameType: GameType,
+  currentUserId: string | null,
+  limit = 10
+): Promise<GameLeaderboardData> {
+  const rows = await db
+    .select({
+      userId: userGameStats.userId,
+      username: users.username,
+      displayName: users.displayName,
+      avatarUrl: users.avatarUrl,
+      themeKey: users.themeKey,
+      currentStreak: userGameStats.currentStreak,
+      bestStreak: userGameStats.bestStreak,
+      totalPlayed: userGameStats.totalPlayed,
+      totalWon: userGameStats.totalWon,
+      lastWonDate: userGameStats.lastWonDate,
+      updatedAt: userGameStats.updatedAt,
+    })
+    .from(userGameStats)
+    .innerJoin(users, eq(userGameStats.userId, users.id))
+    .where(
+      and(
+        eq(userGameStats.gameType, gameType),
+        gt(userGameStats.totalWon, 0)
+      )
+    );
+
+  const todayKey = getTodayDateKey();
+  const previousKey = getPreviousDateKey(todayKey);
+
+  const scored = rows.map((row) => {
+    const effectiveCurrentStreak =
+      row.lastWonDate === todayKey || row.lastWonDate === previousKey
+        ? row.currentStreak
+        : 0;
+    const winRate =
+      row.totalPlayed > 0 ? Math.round((row.totalWon / row.totalPlayed) * 100) : 0;
+
+    return {
+      ...row,
+      effectiveCurrentStreak,
+      winRate,
+    };
+  });
+
+  scored.sort((a, b) => {
+    if (b.effectiveCurrentStreak !== a.effectiveCurrentStreak) {
+      return b.effectiveCurrentStreak - a.effectiveCurrentStreak;
+    }
+    if (b.bestStreak !== a.bestStreak) {
+      return b.bestStreak - a.bestStreak;
+    }
+    if (b.totalWon !== a.totalWon) {
+      return b.totalWon - a.totalWon;
+    }
+    if (b.winRate !== a.winRate) {
+      return b.winRate - a.winRate;
+    }
+    return a.updatedAt.getTime() - b.updatedAt.getTime();
+  });
+
+  const ranked = scored.map((row, index) => ({
+    ...row,
+    rank: index + 1,
+  }));
+
+  const safeLimit = Math.max(1, limit);
+  const topSlice = ranked.slice(0, safeLimit);
+  const currentUserRanked = currentUserId
+    ? ranked.find((row) => row.userId === currentUserId) ?? null
+    : null;
+
+  const badgeUserIds = topSlice.map((row) => row.userId);
+  if (currentUserRanked) {
+    badgeUserIds.push(currentUserRanked.userId);
+  }
+
+  const badgeMap = await getVisibleBadgesForUsers(badgeUserIds);
+
+  const toEntry = (
+    row: (typeof ranked)[number]
+  ): GameLeaderboardEntry => ({
+    rank: row.rank,
+    userId: row.userId,
+    username: row.username,
+    displayName: row.displayName,
+    avatarUrl: row.avatarUrl,
+    themeKey: row.themeKey,
+    currentStreak: row.effectiveCurrentStreak,
+    bestStreak: row.bestStreak,
+    totalWon: row.totalWon,
+    winRate: row.winRate,
+    badges: badgeMap[row.userId] ?? { needleTier: 0, sleeveTier: 0 },
+    isCurrentUser: currentUserId === row.userId,
+  });
+
+  return {
+    gameType,
+    entries: topSlice.map(toEntry),
+    currentUserEntry: currentUserRanked ? toEntry(currentUserRanked) : null,
   };
 }

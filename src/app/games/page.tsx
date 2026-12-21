@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { getCurrentUser } from "@/lib/auth/session";
-import { getDailyGameStateForUser } from "@/lib/games/daily-service";
+import {
+  getDailyGameStateForUser,
+  getGameLeaderboard,
+} from "@/lib/games/daily-service";
 import {
   getChallengeNumber,
   getSecondsUntilNextReset,
@@ -21,11 +24,15 @@ export default async function GamesPage() {
   const dateKey = getTodayDateKey();
   const challengeNumber = getChallengeNumber(dateKey);
   const secondsUntilReset = getSecondsUntilNextReset();
+  const currentUserId = currentUser?.id ?? null;
 
-  const [needleState, sleeveState] = await Promise.all([
-    getDailyGameStateForUser("needle", currentUser?.id ?? null, dateKey),
-    getDailyGameStateForUser("sleeve", currentUser?.id ?? null, dateKey),
-  ]);
+  const [needleState, sleeveState, needleLeaderboard, sleeveLeaderboard] =
+    await Promise.all([
+      getDailyGameStateForUser("needle", currentUserId, dateKey),
+      getDailyGameStateForUser("sleeve", currentUserId, dateKey),
+      getGameLeaderboard("needle", currentUserId),
+      getGameLeaderboard("sleeve", currentUserId),
+    ]);
 
   const currentUserSummary = currentUser
     ? {
@@ -42,6 +49,10 @@ export default async function GamesPage() {
       currentUser={currentUserSummary}
       initialNeedle={needleState}
       initialSleeve={sleeveState}
+      initialLeaderboards={{
+        needle: needleLeaderboard,
+        sleeve: sleeveLeaderboard,
+      }}
       dateKey={dateKey}
       challengeNumber={challengeNumber}
       initialSecondsUntilReset={secondsUntilReset}
