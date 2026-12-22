@@ -61,6 +61,8 @@ export async function getCurrentUser(req?: Request) {
       bio: users.bio,
       avatarUrl: users.avatarUrl,
       themeKey: users.themeKey,
+      showNeedleBadge: users.showNeedleBadge,
+      showSleeveBadge: users.showSleeveBadge,
       emailVerifiedAt: users.emailVerifiedAt,
       createdAt: users.createdAt,
     })

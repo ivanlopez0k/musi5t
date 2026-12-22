@@ -227,11 +227,11 @@ export function AlbumSearchModal({
   return (
     <div
       data-lenis-prevent
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-6 pt-[5vh] sm:pt-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-2xl bg-primary text-secondary border border-secondary/15 rounded-[0.6vw] drop-shadow-soft overflow-hidden flex flex-col max-h-[85vh]">
+      <div className="relative w-full max-w-2xl bg-primary text-secondary border border-secondary/15 rounded-[1.5vw] sm:rounded-[0.6vw] drop-shadow-soft overflow-clip flex flex-col max-h-[85dvh] sm:max-h-[85vh] my-auto">
         {/* Modal Top Bar */}
-        <div className="px-[4vw] py-[3vw] sm:px-[1.8vw] sm:py-[1.3vw] border-b border-secondary/15 flex items-center justify-between bg-primary">
+        <div className="px-[4vw] py-[3vw] sm:px-[1.8vw] sm:py-[1.3vw] border-b border-secondary/15 flex items-center justify-between bg-primary shrink-0">
           <div className="flex items-center gap-[2vw] sm:gap-[0.8vw]">
             <div className="drop-shadow rounded-[0.25vw]">
               <div
@@ -252,12 +252,16 @@ export function AlbumSearchModal({
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 overflow-y-auto p-[4vw] sm:p-[1.8vw] space-y-[3vw] sm:space-y-[1.4vw]">
+        <div
+          data-lenis-prevent
+          style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y" }}
+          className="flex-1 min-h-0 overflow-y-auto p-[4vw] sm:p-[1.8vw] space-y-[3vw] sm:space-y-[1.4vw] overscroll-contain touch-pan-y"
+        >
           {selectedAlbum ? (
             // Edition / Pressing Selection Step
             <div className="space-y-[3vw] sm:space-y-[1.4vw]">
               <div className="flex items-center justify-between pb-[2.5vw] sm:pb-[1vw] border-b border-secondary/15">
-                <div className="overflow-hidden pr-[2vw]">
+                <div className="min-w-0 pr-[2vw]">
                   <h3 className="mediumText text-secondary truncate">
                     {selectedAlbum.title}
                   </h3>
@@ -283,26 +287,27 @@ export function AlbumSearchModal({
                   <p className="detailText text-secondary/50 lowercase mb-[2vw] sm:mb-[0.8vw]">
                     available pressings & sleeves
                   </p>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-[2vw] sm:gap-[1vw]">
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-[2vw] sm:gap-[1vw] touch-pan-y">
                     {editions.map((ed, idx) => {
                       const isSelected = selectedEdition?.coverUrl === ed.coverUrl;
                       return (
-                        <button
+                        <div
                           key={`${ed.releaseMbid}-${idx}`}
-                          type="button"
                           onClick={() => setSelectedEdition(ed)}
-                          className={`relative flex flex-col p-[1.5vw] sm:p-[0.75vw] rounded-[0.4vw] border cursor-pointer transition-all text-left ${
+                          style={{ touchAction: "pan-y" }}
+                          className={`relative flex flex-col p-[1.5vw] sm:p-[0.75vw] rounded-[0.4vw] border cursor-pointer transition-all text-left touch-pan-y ${
                             isSelected
                               ? "border-secondary bg-secondary/[0.06] drop-shadow-soft"
                               : "border-secondary/15 hover:border-secondary/40 bg-secondary/[0.02]"
                           }`}
                         >
-                          <div className="relative aspect-square w-full rounded-[0.3vw] overflow-hidden mb-[1.5vw] sm:mb-[0.6vw] bg-secondary/10 drop-shadow">
+                          <div className="relative aspect-square w-full rounded-[0.3vw] mb-[1.5vw] sm:mb-[0.6vw] bg-secondary/10 drop-shadow pointer-events-none">
                             {/* eslint-disable-next-line @next/next/no-img-element */}
                             <img
                               src={ed.coverUrl}
                               alt={ed.title}
-                              className="w-full h-full object-cover"
+                              draggable={false}
+                              className="w-full h-full object-cover rounded-[0.3vw] pointer-events-none"
                             />
                             {isSelected && (
                               <span
@@ -313,10 +318,10 @@ export function AlbumSearchModal({
                               </span>
                             )}
                           </div>
-                          <span className="extraSmallTextBold text-secondary truncate">
+                          <span className="extraSmallTextBold text-secondary truncate pointer-events-none">
                             {ed.title}
                           </span>
-                          <div className="flex items-center gap-[1vw] sm:gap-[0.35vw] overflow-hidden mt-[0.5vw] sm:mt-[0.2vw]">
+                          <div className="flex items-center gap-[1vw] sm:gap-[0.35vw] min-w-0 mt-[0.5vw] sm:mt-[0.2vw] pointer-events-none">
                             {ed.country && (
                               <span className="detailText font-mono uppercase px-[1.2vw] sm:px-[0.35vw] py-[0.1vw] bg-secondary/10 rounded-[0.2vw] text-secondary font-semibold shrink-0">
                                 {ed.country}
@@ -326,7 +331,7 @@ export function AlbumSearchModal({
                               {ed.disambiguation || (ed.country ? `${ed.country} Pressing` : "Official Release")}
                             </span>
                           </div>
-                        </button>
+                        </div>
                       );
                     })}
                   </div>
@@ -392,7 +397,7 @@ export function AlbumSearchModal({
                   />
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-[2vw] sm:gap-[1vw]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-[2vw] sm:gap-[1vw] touch-pan-y">
                   <div>
                     <label className="block extraSmallText text-secondary/70 mb-[1vw] sm:mb-[0.3vw]">
                       Release Year <span className="text-secondary/40">(optional)</span>
@@ -503,31 +508,55 @@ export function AlbumSearchModal({
               )}
 
               {results.length > 0 && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-[2vw] sm:gap-[1vw]">
-                  {results.map((alb) => (
-                    <button
-                      key={alb.id}
-                      type="button"
-                      onClick={() => handlePickAlbum(alb)}
-                      className="bg-primary hover:bg-secondary/[0.03] border border-secondary/15 hover:border-secondary/40 rounded-[0.4vw] p-[2vw] sm:p-[0.9vw] flex items-center gap-[1.5vw] sm:gap-[0.8vw] drop-shadow-soft cursor-pointer transition-all group text-left"
-                    >
-                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img
-                        src={alb.defaultCoverUrl}
-                        alt={alb.title}
-                        className="aspect-square w-[14vw] sm:w-[4.2vw] rounded-[0.3vw] object-cover flex-shrink-0 drop-shadow group-hover:scale-105 transition-transform"
-                      />
-                      <div className="overflow-hidden flex-1">
-                        <h4 className="smallText font-medium text-secondary truncate">
-                          {alb.title}
-                        </h4>
-                        <p className="extraSmallText text-secondary/60 truncate">
-                          {alb.artistName}{" "}
-                          {alb.releaseYear ? `• ${alb.releaseYear}` : ""}
-                        </p>
+                <div className="divide-y divide-secondary/10 border border-secondary/15 rounded-[0.4vw] bg-primary drop-shadow-soft">
+                  {results.map((alb) => {
+                    const btnLabel = submitting ? "Saving..." : "Select";
+                    return (
+                      <div
+                        key={alb.id}
+                        className="flex items-center justify-between p-[2.5vw] sm:p-[0.9vw] hover:bg-secondary/[0.03] transition-colors gap-[2vw] sm:gap-[1vw]"
+                      >
+                        <div className="flex items-center gap-[2vw] sm:gap-[0.8vw] flex-1 min-w-0">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={alb.defaultCoverUrl}
+                            alt={alb.title}
+                            draggable={false}
+                            className="aspect-square w-[11vw] sm:w-[3.2vw] object-cover rounded-[0.25vw] flex-shrink-0 drop-shadow pointer-events-none"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <h4 className="smallText font-medium text-secondary truncate">
+                              {alb.title}
+                            </h4>
+                            <p className="extraSmallText text-secondary/60 truncate">
+                              {alb.artistName}{" "}
+                              {alb.releaseYear ? `• ${alb.releaseYear}` : ""}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="drop-shadow rounded-[1vw] sm:rounded-[0.25vw] flex-shrink-0">
+                          <button
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => handlePickAlbum(alb)}
+                            className="main-btn smallText text-secondary disabled:opacity-50 cursor-pointer"
+                            style={{ backgroundColor: accentColor }}
+                          >
+                            <span className="main-btn__icon" aria-hidden="true" />
+                            <span className="main-btn__label">
+                              <span className="main-btn__clip">
+                                <span className="main-btn__from">{btnLabel}</span>
+                                <span className="main-btn__to" aria-hidden="true">
+                                  {btnLabel}
+                                </span>
+                              </span>
+                            </span>
+                          </button>
+                        </div>
                       </div>
-                    </button>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
 

@@ -18,6 +18,9 @@ import { UserAvatar } from "@/components/ui/UserAvatar";
 import { ListCard } from "@/components/lists/ListCard";
 import { CreateListModal } from "@/components/lists/CreateListModal";
 import type { ListSummary } from "@/lib/lists/service";
+import { useAudioPlayer } from "@/lib/audio/AudioPlayerContext";
+import { StreakBadges } from "@/components/games/StreakBadges";
+import type { UserVisibleBadges } from "@/lib/games/types";
 
 const PALETTE_NAMES: Record<string, string> = {
   lima: "Lima",
@@ -28,6 +31,10 @@ const PALETTE_NAMES: Record<string, string> = {
   obsidiana: "Obsidiana",
   bosque: "Bosque",
 };
+
+const canHover = () =>
+  typeof window !== "undefined" &&
+  window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
 export interface ProfileUser {
   id: string;
@@ -64,6 +71,7 @@ interface ApiUserPost extends Omit<FeedPost, "createdAt"> {
 
 interface ProfileViewProps {
   user: ProfileUser;
+  userBadges?: UserVisibleBadges;
   isOwner: boolean;
   isFollowing?: boolean;
   isMuted?: boolean;
@@ -79,6 +87,7 @@ interface ProfileViewProps {
 
 export function ProfileView({
   user,
+  userBadges,
   isOwner,
   isFollowing = false,
   isMuted: initialMuted = false,
@@ -92,6 +101,7 @@ export function ProfileView({
   initialLists = [],
 }: ProfileViewProps) {
   const router = useRouter();
+  const { currentTrack, isPlaying, isLoading, playTrack, pause, resume } = useAudioPlayer();
   const [currentThemeKey, setCurrentThemeKey] = useState(user.themeKey || "lima");
   const [lists, setLists] = useState<ListSummary[]>(initialLists);
   const [isCreateListModalOpen, setIsCreateListModalOpen] = useState(false);
@@ -889,10 +899,15 @@ export function ProfileView({
 
                     {/* Left 8 Columns: Giant Editorial Name (+ member since), Bio & Visitor Actions */}
                     <div className="col-span-full sm:col-span-8 flex flex-col justify-between profile-hero-reveal">
-                      <div className="flex flex-wrap items-baseline gap-x-[2vw] sm:gap-x-[1vw] gap-y-[1vw]">
+                      <div className="flex flex-wrap items-center gap-x-[2vw] sm:gap-x-[1vw] gap-y-[1vw]">
                         <h1 className="largeText font-medium text-secondary tracking-[-0.05em] break-words">
                           {displayName}
                         </h1>
+                        <StreakBadges
+                          needleTier={userBadges?.needleTier ?? 0}
+                          sleeveTier={userBadges?.sleeveTier ?? 0}
+                          size="md"
+                        />
                         <span className="extraSmallText text-secondary/45 whitespace-nowrap">
                           member since {joinedLabel.toLowerCase()}
                         </span>
@@ -949,13 +964,14 @@ export function ProfileView({
 
                     {/* Right 4 Columns: Refined Compact Avatar Card */}
                     <div className="col-span-full sm:col-span-4 flex flex-col sm:items-end justify-between gap-[2vw] sm:gap-[1vw] mt-[6vw] sm:mt-0 profile-hero-reveal">
-                      <div className="w-[28vw] sm:w-[9.5vw] aspect-square rounded-[0.4vw] overflow-hidden drop-shadow-soft bg-secondary relative flex items-center justify-center group">
+                      <div className="w-[28vw] sm:w-[9.5vw] aspect-square rounded-[0.4vw] drop-shadow-soft bg-secondary relative flex items-center justify-center group">
                         {avatarUrl ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img
                             src={avatarUrl}
                             alt={displayName}
-                            className="w-full h-full object-cover select-none transition-transform duration-700 group-hover:scale-105"
+                            draggable={false}
+                            className="w-full h-full object-cover rounded-[0.4vw] transition-transform duration-700 group-hover:scale-105 pointer-events-none"
                           />
                         ) : (
                           <div
@@ -1105,7 +1121,7 @@ export function ProfileView({
                   ref={recordsContainerRef}
                   id="records"
                   data-nav-color="secondary"
-                  className="w-full relative select-none pt-[2vw] pb-[8vw] sm:pb-[6vw] bg-transparent text-secondary z-10"
+                  className="w-full relative pt-[2vw] pb-[8vw] sm:pb-[6vw] bg-transparent text-secondary z-10"
                 >
                   <div className="layout-grid mb-[2vw]">
                     <div className="col-span-full flex justify-between items-center">
@@ -1162,16 +1178,20 @@ export function ProfileView({
                               ref={(el) => {
                                 albumCardRefs.current[i] = el;
                               }}
-                              onMouseEnter={() => setHoveredAlbumIndex(i)}
-                              onMouseLeave={() => setHoveredAlbumIndex(null)}
-                              className={`shrink-0 min-w-0 flex flex-col gap-[1.5vw] sm:gap-[0.65vw] will-change-transform group ${
+                              onMouseEnter={() => {
+                                if (canHover()) setHoveredAlbumIndex(i);
+                              }}
+                              onMouseLeave={() => {
+                                if (canHover()) setHoveredAlbumIndex(null);
+                              }}
+                              className={`shrink-0 min-w-0 flex flex-col gap-[1.5vw] sm:gap-[0.65vw] sm:will-change-transform group ${
                                 pos === 5
                                   ? "col-span-2 sm:col-span-1 max-w-[calc(50%-1.75vw)] mx-auto sm:max-w-none w-full sm:w-full"
                                   : "col-span-1 w-full"
                               }`}
                             >
                               {/* Square Record Cover */}
-                              <div className="w-full aspect-square rounded-[0.5vw] overflow-hidden drop-shadow-soft bg-secondary relative">
+                              <div className="w-full aspect-square rounded-[0.5vw] overflow-clip drop-shadow-soft bg-secondary relative">
                                 {/* Top-left rank badge */}
                                 <div
                                   className="absolute top-[2.5vw] left-[2.5vw] sm:top-[0.85vw] sm:left-[0.85vw] z-20 px-[1.8vw] py-[0.6vw] sm:px-[0.5vw] sm:py-[0.18vw] rounded-[0.2vw] detailText font-medium drop-shadow transition-colors duration-500 pointer-events-none"
@@ -1228,7 +1248,8 @@ export function ProfileView({
                                 {/* Full-bleed Album Cover */}
                                 <Link
                                   href={`/album/${album.albumId}`}
-                                  className="block w-full h-full"
+                                  draggable={false}
+                                  className="block w-full h-full touch-pan-y"
                                 >
                                   {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img
@@ -1240,7 +1261,8 @@ export function ProfileView({
                                         target.src = "/images/musi5t/vinyl_player.webp";
                                       }
                                     }}
-                                    className="w-full h-full object-cover transition-transform duration-700 ease-out group-hover:scale-105 select-none"
+                                    draggable={false}
+                                    className="w-full h-full object-cover rounded-[0.5vw] transition-transform duration-700 ease-out sm:group-hover:scale-105 pointer-events-none"
                                   />
                                 </Link>
                               </div>
@@ -1275,16 +1297,20 @@ export function ProfileView({
                             ref={(el) => {
                               albumCardRefs.current[i] = el;
                             }}
-                            onMouseEnter={() => setHoveredAlbumIndex(i)}
-                            onMouseLeave={() => setHoveredAlbumIndex(null)}
+                            onMouseEnter={() => {
+                              if (canHover()) setHoveredAlbumIndex(i);
+                            }}
+                            onMouseLeave={() => {
+                              if (canHover()) setHoveredAlbumIndex(null);
+                            }}
                             onClick={() => isOwner && setAlbumModalPos(pos)}
-                            className={`shrink-0 min-w-0 flex flex-col gap-[1.5vw] sm:gap-[0.65vw] will-change-transform group ${
+                            className={`shrink-0 min-w-0 flex flex-col gap-[1.5vw] sm:gap-[0.65vw] sm:will-change-transform group ${
                               pos === 5
                                 ? "col-span-2 sm:col-span-1 max-w-[calc(50%-1.75vw)] mx-auto sm:max-w-none w-full sm:w-full"
                                 : "col-span-1 w-full"
                             } ${isOwner ? "cursor-pointer" : "opacity-80"}`}
                           >
-                            <div className="w-full aspect-square rounded-[0.5vw] overflow-hidden drop-shadow-soft bg-secondary text-primary relative flex flex-col justify-between p-[3.5vw] sm:p-[1.2vw]">
+                            <div className="w-full aspect-square rounded-[0.5vw] drop-shadow-soft bg-secondary text-primary relative flex flex-col justify-between p-[3.5vw] sm:p-[1.2vw]">
                               {/* Top Rank Badge */}
                               <div className="flex items-center justify-between z-10">
                                 <span
@@ -1334,7 +1360,7 @@ export function ProfileView({
                 <section
                   id="tracks"
                   data-nav-color="secondary"
-                  className="w-full bg-transparent text-secondary py-[6vw] sm:py-[4vw] relative z-10 select-none"
+                  className="w-full bg-transparent text-secondary py-[6vw] sm:py-[4vw] relative z-10"
                 >
                   <div className="layout-grid mb-[4vw] sm:mb-[2.5vw]">
                     <div className="col-span-full flex justify-between items-center">
@@ -1357,12 +1383,33 @@ export function ProfileView({
                       const isLast = idx === 4;
 
                       if (song) {
+                        const isThisSongActive =
+                          currentTrack !== null &&
+                          currentTrack.title.toLowerCase() === song.title.toLowerCase() &&
+                          currentTrack.artistName.toLowerCase() === song.artistName.toLowerCase();
+                        const isThisSongPlaying = isThisSongActive && isPlaying;
+                        const isThisSongLoading = isThisSongActive && isLoading;
+
+                        const handleSongPlayback = () => {
+                          if (isThisSongPlaying) {
+                            pause();
+                          } else if (isThisSongActive) {
+                            resume();
+                          } else {
+                            playTrack({
+                              title: song.title,
+                              artistName: song.artistName,
+                              coverUrl: song.coverUrl,
+                            });
+                          }
+                        };
+
                         return (
                           <div
                             key={pos}
                             className={`col-span-full grid grid-cols-6 sm:grid-cols-12 gap-[var(--gutter)] items-center py-[3.8vw] sm:py-[1.8vw] border-t border-secondary/15 group hover:bg-secondary/[0.03] transition-colors rounded-[0.25vw] px-[1vw] ${
                               isLast ? "border-b" : ""
-                            }`}
+                            } ${isThisSongActive ? "bg-secondary/[0.04]" : ""}`}
                           >
                             {/* Index Number */}
                             <div className="col-span-1 flex items-center">
@@ -1379,30 +1426,93 @@ export function ProfileView({
 
                             {/* Track Cover & Title/Artist */}
                             <div className="col-span-3 sm:col-span-7 flex items-center gap-[2.5vw] sm:gap-[1.5vw] min-w-0 group-hover:translate-x-[0.4vw] transition-transform duration-300">
-                              {song.coverUrl ? (
-                                // eslint-disable-next-line @next/next/no-img-element
-                                <img
-                                  src={song.coverUrl}
-                                  alt={song.title}
-                                  onError={(e) => {
-                                    const target = e.currentTarget;
-                                    if (!target.src.includes("vinyl_player.webp")) {
-                                      target.src = "/images/musi5t/vinyl_player.webp";
-                                    }
-                                  }}
-                                  className="w-[11vw] h-[11vw] sm:w-[3.8vw] sm:h-[3.8vw] rounded-[0.3vw] object-cover drop-shadow-soft shrink-0"
-                                />
-                              ) : (
+                              <div
+                                onClick={handleSongPlayback}
+                                className="relative w-[11vw] h-[11vw] sm:w-[3.8vw] sm:h-[3.8vw] rounded-[0.3vw] shrink-0 group/cover cursor-pointer drop-shadow-soft"
+                              >
+                                {song.coverUrl ? (
+                                  // eslint-disable-next-line @next/next/no-img-element
+                                  <img
+                                    src={song.coverUrl}
+                                    alt={song.title}
+                                    onError={(e) => {
+                                      const target = e.currentTarget;
+                                      if (!target.src.includes("vinyl_player.webp")) {
+                                        target.src = "/images/musi5t/vinyl_player.webp";
+                                      }
+                                    }}
+                                    draggable={false}
+                                    className="w-full h-full object-cover rounded-[0.3vw] pointer-events-none"
+                                  />
+                                ) : (
+                                  <div
+                                    className="w-full h-full flex items-center justify-center bg-secondary text-primary detailText"
+                                  >
+                                    0{pos}
+                                  </div>
+                                )}
+
+                                {/* Play/Pause Overlay Button */}
                                 <div
-                                  className="w-[11vw] h-[11vw] sm:w-[3.8vw] sm:h-[3.8vw] rounded-[0.3vw] shrink-0 flex items-center justify-center bg-secondary text-primary detailText"
+                                  className={`absolute inset-0 flex items-center justify-center transition-all duration-200 ${
+                                    isThisSongActive
+                                      ? "bg-black/50 opacity-100"
+                                      : "bg-black/40 opacity-0 group-hover/cover:opacity-100"
+                                  }`}
                                 >
-                                  0{pos}
+                                  <div
+                                    className="w-7 h-7 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-white drop-shadow transition-transform hover:scale-110"
+                                    style={{
+                                      backgroundColor: activePalette.accent,
+                                      color: activePalette.textOnAccent || "#0E0E0E",
+                                    }}
+                                  >
+                                    {isThisSongLoading ? (
+                                      <svg className="w-3.5 h-3.5 animate-spin" viewBox="0 0 24 24" fill="none">
+                                        <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                        <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
+                                      </svg>
+                                    ) : isThisSongPlaying ? (
+                                      <svg className="w-3 h-3 fill-current" viewBox="0 0 24 24">
+                                        <rect x="6" y="4" width="4" height="16" rx="1" />
+                                        <rect x="14" y="4" width="4" height="16" rx="1" />
+                                      </svg>
+                                    ) : (
+                                      <svg className="w-3 h-3 fill-current ml-0.5" viewBox="0 0 24 24">
+                                        <polygon points="5 3 19 12 5 21 5 3" />
+                                      </svg>
+                                    )}
+                                  </div>
                                 </div>
-                              )}
+                              </div>
+
                               <div className="min-w-0">
-                                <h3 className="mediumText font-medium truncate">
-                                  {song.title}
-                                </h3>
+                                <div className="flex items-center gap-2">
+                                  <h3
+                                    className={`mediumText font-medium truncate transition-colors ${
+                                      isThisSongActive ? "font-semibold" : ""
+                                    }`}
+                                    style={isThisSongActive ? { color: activePalette.accent } : undefined}
+                                  >
+                                    {song.title}
+                                  </h3>
+                                  {isThisSongPlaying && (
+                                    <span className="flex items-end gap-[1.5px] h-3 shrink-0">
+                                      <span
+                                        className="w-[2px] h-3 rounded-full animate-bounce [animation-duration:800ms]"
+                                        style={{ backgroundColor: activePalette.accent }}
+                                      />
+                                      <span
+                                        className="w-[2px] h-2 rounded-full animate-bounce [animation-delay:200ms] [animation-duration:600ms]"
+                                        style={{ backgroundColor: activePalette.accent }}
+                                      />
+                                      <span
+                                        className="w-[2px] h-3 rounded-full animate-bounce [animation-delay:400ms] [animation-duration:900ms]"
+                                        style={{ backgroundColor: activePalette.accent }}
+                                      />
+                                    </span>
+                                  )}
+                                </div>
                                 <p className="extraSmallText text-secondary/60 truncate mt-[0.2vw]">
                                   {song.artistName}
                                 </p>
@@ -1495,7 +1605,7 @@ export function ProfileView({
                 <section
                   id="lists"
                   data-nav-color="secondary"
-                  className="w-full bg-transparent text-secondary py-[6vw] sm:py-[4vw] relative z-10 select-none"
+                  className="w-full bg-transparent text-secondary py-[6vw] sm:py-[4vw] relative z-10"
                 >
                   <div className="layout-grid mb-[4vw] sm:mb-[2.5vw]">
                     <div className="col-span-full flex justify-between items-center">
@@ -1668,7 +1778,7 @@ export function ProfileView({
                 {/* 5. DARK EDITORIAL FOOTER (matching src/app/page.tsx) */}
                 <footer
                   data-nav-color="primary"
-                  className="w-full bg-secondary text-primary layout-grid pt-[6vw] pb-[4vw] border-t border-primary/10 select-none relative z-10"
+                  className="w-full bg-secondary text-primary layout-grid pt-[6vw] pb-[4vw] border-t border-primary/10 relative z-10"
                 >
                   {/* Profile & Platform Links */}
                   <div className="col-span-full sm:col-span-4 flex flex-col gap-[1.5vw] mb-[8vw] sm:mb-0">
@@ -1687,6 +1797,12 @@ export function ProfileView({
                         className="footer-link-clip w-fit mediumText hover:opacity-75 transition-opacity duration-300"
                       >
                         community feed
+                      </Link>
+                      <Link
+                        href="/games"
+                        className="footer-link-clip w-fit mediumText hover:opacity-75 transition-opacity duration-300"
+                      >
+                        daily games
                       </Link>
                     </div>
                   </div>
@@ -1727,6 +1843,10 @@ export function ProfileView({
                       <span>,</span>
                       <Link href="/lists" className="hover:text-primary transition-colors">
                         lists
+                      </Link>
+                      <span>,</span>
+                      <Link href="/games" className="hover:text-primary transition-colors">
+                        games
                       </Link>
                       <span>,</span>
                       <span className="opacity-40">@{user.username}</span>
@@ -1870,6 +1990,16 @@ export function ProfileView({
                   <polyline points="9 22 9 12 15 12 15 22" />
                 </svg>
                 <span>{isLoggedIn ? "Feed" : "Home"}</span>
+              </Link>
+
+              {/* Daily Games Link */}
+              <Link
+                href="/games"
+                onClick={() => setIsMobileMenuOpen(false)}
+                className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-secondary/15 bg-secondary/[0.03] hover:bg-secondary/[0.07] text-secondary text-sm font-medium transition-colors"
+              >
+                <span>Daily Games</span>
+                <span className="text-xs text-secondary/50">needle · sleeve →</span>
               </Link>
 
               {/* Anchor Shortcuts for Profile Sections */}

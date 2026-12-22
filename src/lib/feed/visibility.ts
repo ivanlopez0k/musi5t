@@ -1,5 +1,7 @@
 import { db } from "@/db";
 import { sql } from "drizzle-orm";
+import { getVisibleBadgesForUsers } from "@/lib/games/daily-service";
+import type { UserVisibleBadges } from "@/lib/games/types";
 
 export interface FeedPost {
   id: string;
@@ -12,6 +14,7 @@ export interface FeedPost {
     displayName: string;
     avatarUrl: string | null;
     themeKey: string;
+    badges?: UserVisibleBadges;
   };
   albums: {
     id: string;
@@ -62,6 +65,18 @@ function mapRawPostRows(rows: RawPostRow[]): FeedPost[] {
     likesCount: parseInt(r.likes_count, 10) || 0,
     likedByMe: Boolean(r.liked_by_me),
     repliesCount: parseInt(r.replies_count, 10) || 0,
+  }));
+}
+
+async function attachBadgesToPosts(posts: FeedPost[]): Promise<FeedPost[]> {
+  if (posts.length === 0) return posts;
+  const badgesByUserId = await getVisibleBadgesForUsers(posts.map((p) => p.author.id));
+  return posts.map((post) => ({
+    ...post,
+    author: {
+      ...post.author,
+      badges: badgesByUserId[post.author.id] ?? { needleTier: 0, sleeveTier: 0 },
+    },
   }));
 }
 
@@ -165,7 +180,7 @@ export async function getFeedPosts({
     LIMIT ${limit};
   `);
 
-  return mapRawPostRows(rows);
+  return attachBadgesToPosts(mapRawPostRows(rows));
 }
 
 export async function getUserVisiblePosts({
@@ -259,7 +274,7 @@ export async function getUserVisiblePosts({
     LIMIT ${limit};
   `);
 
-  return mapRawPostRows(rows);
+  return attachBadgesToPosts(mapRawPostRows(rows));
 }
 
 export async function getArtistVisiblePosts({
@@ -327,7 +342,7 @@ export async function getArtistVisiblePosts({
     LIMIT ${limit};
   `);
 
-  return mapRawPostRows(rows);
+  return attachBadgesToPosts(mapRawPostRows(rows));
 }
 
 export async function getAlbumVisiblePosts({
@@ -394,6 +409,6 @@ export async function getAlbumVisiblePosts({
     LIMIT ${limit};
   `);
 
-  return mapRawPostRows(rows);
+  return attachBadgesToPosts(mapRawPostRows(rows));
 }
 

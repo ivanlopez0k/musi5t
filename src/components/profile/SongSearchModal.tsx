@@ -72,11 +72,11 @@ export function SongSearchModal({
   return (
     <div
       data-lenis-prevent
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 flex items-start sm:items-center justify-center p-3 sm:p-6 pt-[5vh] sm:pt-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200"
     >
-      <div className="relative w-full max-w-2xl bg-primary text-secondary border border-secondary/15 rounded-[0.6vw] drop-shadow-soft overflow-hidden flex flex-col max-h-[85vh]">
+      <div className="relative w-full max-w-2xl bg-primary text-secondary border border-secondary/15 rounded-[1.5vw] sm:rounded-[0.6vw] drop-shadow-soft overflow-clip flex flex-col max-h-[85dvh] sm:max-h-[85vh] my-auto">
         {/* Modal Top Bar */}
-        <div className="px-[4vw] py-[3vw] sm:px-[1.8vw] sm:py-[1.3vw] border-b border-secondary/15 flex items-center justify-between bg-primary">
+        <div className="px-[4vw] py-[3vw] sm:px-[1.8vw] sm:py-[1.3vw] border-b border-secondary/15 flex items-center justify-between bg-primary shrink-0">
           <div className="flex items-center gap-[2vw] sm:gap-[0.8vw]">
             <div className="drop-shadow rounded-[0.25vw]">
               <div
@@ -97,7 +97,11 @@ export function SongSearchModal({
         </div>
 
         {/* Modal Body */}
-        <div className="p-[4vw] sm:p-[1.8vw] space-y-[3vw] sm:space-y-[1.4vw] flex-1 overflow-y-auto">
+        <div
+          data-lenis-prevent
+          style={{ WebkitOverflowScrolling: "touch", touchAction: "pan-y" }}
+          className="p-[4vw] sm:p-[1.8vw] space-y-[3vw] sm:space-y-[1.4vw] flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y"
+        >
           <div>
             <input
               type="text"
@@ -128,7 +132,7 @@ export function SongSearchModal({
           )}
 
           {results.length > 0 && (
-            <div className="divide-y divide-secondary/10 border border-secondary/15 rounded-[0.4vw] overflow-hidden bg-primary drop-shadow-soft">
+            <div className="divide-y divide-secondary/10 border border-secondary/15 rounded-[0.4vw] bg-primary drop-shadow-soft">
               {results.map((song) => {
                 const isSaving = submittingId === song.id;
                 const btnLabel = isSaving ? "Saving..." : "Select";
@@ -137,20 +141,21 @@ export function SongSearchModal({
                     key={song.id}
                     className="flex items-center justify-between p-[2.5vw] sm:p-[0.9vw] hover:bg-secondary/[0.03] transition-colors gap-[2vw] sm:gap-[1vw]"
                   >
-                    <div className="flex items-center gap-[2vw] sm:gap-[0.8vw] overflow-hidden">
+                    <div className="flex items-center gap-[2vw] sm:gap-[0.8vw] flex-1 min-w-0">
                       {song.coverUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={song.coverUrl}
                           alt={song.title}
-                          className="aspect-square w-[11vw] sm:w-[3.2vw] object-cover rounded-[0.25vw] flex-shrink-0 drop-shadow"
+                          draggable={false}
+                          className="aspect-square w-[11vw] sm:w-[3.2vw] object-cover rounded-[0.25vw] flex-shrink-0 drop-shadow pointer-events-none"
                         />
                       ) : (
-                        <div className="aspect-square w-[11vw] sm:w-[3.2vw] rounded-[0.25vw] bg-secondary/10 flex items-center justify-center extraSmallText text-secondary/60 flex-shrink-0">
+                        <div className="aspect-square w-[11vw] sm:w-[3.2vw] rounded-[0.25vw] bg-secondary/10 flex items-center justify-center extraSmallText text-secondary/60 flex-shrink-0 pointer-events-none">
                           ♪
                         </div>
                       )}
-                      <div className="overflow-hidden">
+                      <div className="flex-1 min-w-0">
                         <h4 className="smallText font-medium text-secondary truncate">
                           {song.title}
                         </h4>
