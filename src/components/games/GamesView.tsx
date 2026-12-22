@@ -1079,12 +1079,12 @@ export function GamesView({
           </div>
         </div>
 
-        <div className="flex flex-col items-end gap-1 shrink-0 text-right">
+        <div className="flex flex-col items-end gap-0.5 shrink-0 text-right">
           <span
-            className={`px-2 py-0.5 rounded-[0.25vw] text-[11px] font-mono tracking-normal leading-tight ${
+            className={`text-[11px] font-mono tracking-normal leading-tight ${
               entry.currentStreak > 0
-                ? "bg-[#10B981]/15 border border-[#10B981]/35 text-[#059669] font-semibold"
-                : "bg-secondary/[0.05] border border-secondary/10 text-secondary/55"
+                ? "text-[#059669] font-semibold"
+                : "text-secondary/45"
             }`}
           >
             {entry.currentStreak > 0 ? `${entry.currentStreak}d active` : "0d"}
@@ -1696,9 +1696,11 @@ export function GamesView({
                                 #{challengeNumber} · {dateKey}
                               </p>
                             </div>
-                            <span className="px-2.5 py-1 rounded-[0.3vw] bg-[#06B6D4]/20 border border-secondary/15 detailText text-secondary tracking-normal font-medium">
-                              {getBlurStageLabel(sleeveState)}
-                            </span>
+                            {sleeveState.status === "in_progress" && (
+                              <span className="px-2.5 py-1 rounded-[0.3vw] bg-[#06B6D4]/20 border border-secondary/15 detailText text-secondary tracking-normal font-medium">
+                                {getBlurStageLabel(sleeveState)}
+                              </span>
+                            )}
                           </div>
 
                           {/* Square Editorial Vinyl Frame (strictly overflow-clip) */}
@@ -1732,9 +1734,11 @@ export function GamesView({
                               )}
 
                               {/* Blur Stage Badge Overlay */}
-                              <div className="absolute top-3 right-3 px-2.5 py-1 rounded-[0.25vw] bg-secondary/85 text-primary text-[11px] font-mono tracking-normal pointer-events-none">
-                                {getBlurStageLabel(sleeveState)}
-                              </div>
+                              {sleeveState.status === "in_progress" && (
+                                <div className="absolute top-3 right-3 px-2.5 py-1 rounded-[0.25vw] bg-secondary/85 text-primary text-[11px] font-mono tracking-normal pointer-events-none">
+                                  {getBlurStageLabel(sleeveState)}
+                                </div>
+                              )}
                             </div>
                           </div>
 
