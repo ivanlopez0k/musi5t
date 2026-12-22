@@ -389,6 +389,50 @@ async function resolveDirectAlbumCover(
   return null;
 }
 
+async function resolveDirectTrackCover(
+  artist: string,
+  title: string
+): Promise<string | null> {
+  const query = `${artist} ${title}`.trim();
+  if (!query) return null;
+
+  try {
+    const itunesUrl = `https://itunes.apple.com/search?term=${encodeURIComponent(
+      query
+    )}&entity=song&limit=6`;
+    const res = await fetch(itunesUrl, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(EXTERNAL_FETCH_TIMEOUT_MS),
+    });
+    if (res.ok) {
+      const data = (await res.json()) as { results?: ItunesSongSearchItem[] };
+      const items = Array.isArray(data.results)
+        ? data.results.filter(
+            (item) =>
+              Boolean(item.artworkUrl100) &&
+              !isSpamTrack(item.artistName ?? "", item.trackName ?? "")
+          )
+        : [];
+      const match =
+        items.find(
+          (item) =>
+            artistRoughlyMatches(item.artistName ?? "", artist) &&
+            titleRoughlyMatches(item.trackName ?? "", title)
+        ) ??
+        items.find((item) => artistRoughlyMatches(item.artistName ?? "", artist)) ??
+        items[0];
+      if (match?.artworkUrl100) {
+        const highRes = match.artworkUrl100.replace("100x100bb.jpg", "600x600bb.jpg");
+        if (isRealRemoteCoverUrl(highRes)) return highRes;
+      }
+    }
+  } catch {
+    // Fall through to album cover lookup
+  }
+
+  return resolveDirectAlbumCover(artist, title);
+}
+
 interface ResolvedChallengeMedia {
   entry: CuratedPoolEntry;
   albumId: string | null;
@@ -407,7 +451,7 @@ async function resolveNeedleCandidate(
   }
 
   let songId: string | null = null;
-  let coverUrl: string | null = preview.coverUrl ?? null;
+  let coverUrl: string | null = null;
 
   try {
     const foundSongs = await searchSongs(`${entry.artist} ${entry.title}`);
@@ -421,12 +465,20 @@ async function resolveNeedleCandidate(
 
     if (matchedSong) {
       songId = matchedSong.id;
-      if (!coverUrl && isRealRemoteCoverUrl(matchedSong.coverUrl)) {
+      if (isRealRemoteCoverUrl(matchedSong.coverUrl)) {
         coverUrl = matchedSong.coverUrl;
       }
     }
   } catch {
     // Keep challenge creation resilient even if catalog song persistence fails
+  }
+
+  if (!coverUrl) {
+    coverUrl = await resolveDirectTrackCover(entry.artist, entry.title);
+  }
+
+  if (!coverUrl && isRealRemoteCoverUrl(preview.coverUrl)) {
+    coverUrl = preview.coverUrl;
   }
 
   return {
@@ -666,11 +718,31 @@ export async function getDailyGameStateForUser(
   const triesUsed = guesses.length;
   const isFinished = status === "won" || status === "lost";
 
+  let resolvedCoverUrl: string | null = challenge.coverUrl ?? null;
+
+  if (gameType === "needle" && isFinished && !isRealRemoteCoverUrl(resolvedCoverUrl)) {
+    try {
+      const healedCover = await resolveDirectTrackCover(
+        challenge.targetArtist,
+        challenge.targetTitle
+      );
+      if (isRealRemoteCoverUrl(healedCover)) {
+        resolvedCoverUrl = healedCover;
+        await db
+          .update(dailyChallenges)
+          .set({ coverUrl: healedCover })
+          .where(eq(dailyChallenges.id, challenge.id));
+      }
+    } catch {
+      // Non-fatal: keep existing coverUrl if healing fails
+    }
+  }
+
   const solution: DailyGameSolution | null = isFinished
     ? {
         title: challenge.targetTitle,
         artist: challenge.targetArtist,
-        coverUrl: challenge.coverUrl ?? null,
+        coverUrl: resolvedCoverUrl,
         albumId: challenge.albumId ?? null,
         songId: challenge.songId ?? null,
         releaseYear: challenge.releaseYear ?? null,

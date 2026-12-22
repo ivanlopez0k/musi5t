@@ -874,6 +874,11 @@ export function GamesView({
               src={state.solution.coverUrl || "/images/musi5t/vinyl_player.webp"}
               alt={`${state.solution.title} by ${state.solution.artist}`}
               draggable={false}
+              onError={(e) => {
+                if (!e.currentTarget.src.includes("vinyl_player.webp")) {
+                  e.currentTarget.src = "/images/musi5t/vinyl_player.webp";
+                }
+              }}
               className="w-full h-full object-cover pointer-events-none select-none transition-transform duration-500 group-hover:scale-105"
             />
           </Link>
@@ -1241,9 +1246,6 @@ export function GamesView({
                           </div>
 
                           <div className="flex items-center gap-2.5 flex-wrap">
-                            <span className="px-2.5 py-1 rounded-[0.3vw] border border-secondary/15 bg-secondary/[0.03] extraSmallText text-secondary tracking-normal">
-                              #{challengeNumber} · {dateKey}
-                            </span>
                             <span
                               className="px-2.5 py-1 rounded-[0.3vw] border border-secondary/15 bg-secondary text-primary extraSmallText font-mono tracking-normal"
                               title="Time until next daily reset"
@@ -1360,15 +1362,15 @@ export function GamesView({
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
                               <h2 className="mediumText lowercase">needle</h2>
-                              <p className="extraSmallText text-secondary/60 mt-1">
-                                identify today&apos;s track in 3 tries. each skip or miss unlocks a longer clip.
+                              <p className="detailText font-mono text-secondary/55 tracking-normal mt-1">
+                                #{challengeNumber} · {dateKey}
                               </p>
                             </div>
-                            <span className="px-2.5 py-1 rounded-[0.3vw] bg-yellow/35 border border-secondary/15 detailText text-secondary tracking-normal font-medium">
-                              {needleState.status === "in_progress"
-                                ? `${unlockedSeconds}s unlocked`
-                                : "full 30s preview"}
-                            </span>
+                            {needleState.status === "in_progress" && (
+                              <span className="px-2.5 py-1 rounded-[0.3vw] bg-yellow/35 border border-secondary/15 detailText text-secondary tracking-normal font-medium">
+                                {unlockedSeconds}s unlocked
+                              </span>
+                            )}
                           </div>
 
                           {/* Custom Progressive Audio Player */}
@@ -1597,6 +1599,11 @@ export function GamesView({
                                               src={song.coverUrl || "/images/musi5t/vinyl_player.webp"}
                                               alt=""
                                               draggable={false}
+                                              onError={(e) => {
+                                                if (!e.currentTarget.src.includes("vinyl_player.webp")) {
+                                                  e.currentTarget.src = "/images/musi5t/vinyl_player.webp";
+                                                }
+                                              }}
                                               className="w-full h-full object-cover pointer-events-none select-none"
                                             />
                                           </div>
@@ -1685,8 +1692,8 @@ export function GamesView({
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <div>
                               <h2 className="mediumText lowercase">sleeve</h2>
-                              <p className="extraSmallText text-secondary/60 mt-1">
-                                recognize today&apos;s album cover in 3 tries. each skip or miss sharpens the sleeve.
+                              <p className="detailText font-mono text-secondary/55 tracking-normal mt-1">
+                                #{challengeNumber} · {dateKey}
                               </p>
                             </div>
                             <span className="px-2.5 py-1 rounded-[0.3vw] bg-[#06B6D4]/20 border border-secondary/15 detailText text-secondary tracking-normal font-medium">
@@ -1820,18 +1827,6 @@ export function GamesView({
                                           }}
                                           className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-secondary/[0.05] transition-colors cursor-pointer"
                                         >
-                                          <div className="w-9 h-9 rounded-[0.25vw] overflow-clip bg-secondary/10 border border-secondary/10 shrink-0">
-                                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                                            <img
-                                              src={
-                                                album.defaultCoverUrl ||
-                                                "/images/musi5t/vinyl_player.webp"
-                                              }
-                                              alt=""
-                                              draggable={false}
-                                              className="w-full h-full object-cover pointer-events-none select-none"
-                                            />
-                                          </div>
                                           <div className="min-w-0 flex-1">
                                             <div className="extraSmallText font-medium text-secondary truncate">
                                               {album.title}
